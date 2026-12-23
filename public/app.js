@@ -184,7 +184,7 @@ function triees(liste) {
 function dessiner() {
   const liste = triees(filtrees());
   const nonLues = liste.filter((o) => !o.lu).length;
-  $('#compte').textContent = TITRES[vue] ?? `${pluriel(liste.length, 'annonce')}, ${pluriel(nonLues, 'non lue', 'non lues')}`;
+  $('#compte').textContent = (vue === 'societes' ? titreSocietes() : TITRES[vue]) ?? `${pluriel(liste.length, 'annonce')}, ${pluriel(nonLues, 'non lue', 'non lues')}`;
   $('#filtres').hidden = Boolean(TITRES[vue]);
   dessinerPastilles();
   const actifs = ['stack', 'site', 'experience', 'lecture'].filter((n) => f[n].value).length + f.contact.checked + (f.statut.value !== 'active');
@@ -192,12 +192,13 @@ function dessiner() {
   $('#effacer').hidden = !(actifs || f.texte.value || f.contrat.value || f.km.value);
   dessinerEtat();
   if (vue === 'tableau') dessinerTableau(liste);
+  if (vue === 'societes') dessinerSocietes();
   if (vue === 'carte') dessinerCarte(liste);
   if (vue === 'stats') dessinerStats(liste);
   if (vue === 'favoris') dessinerFavoris();
 }
 
-const TITRES = { favoris: 'Mes sites favoris', reglages: 'Réglages' };
+const TITRES = { societes: 'Sociétés à contacter', favoris: 'Mes sites favoris', reglages: 'Réglages' };
 const pluriel = (n, un, plusieurs = `${un}s`) => `${nf.format(n)} ${n > 1 ? plusieurs : un}`;
 
 function dessinerPastilles() {
@@ -221,7 +222,7 @@ function dessinerEtat() {
   else if (d.passage) {
     const p = d.passage;
     const quand = new Date(p.date).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
-    const erreurs = [...p.sources.filter((s) => s.erreur).map((s) => `${s.nom} : ${s.erreur}`), p.erreurIA && `IA : ${p.erreurIA}`].filter(Boolean);
+    const erreurs = [...p.sources.filter((s) => s.erreur && !s.fermee).map((s) => `${s.nom} : ${s.erreur}`), p.erreurIA && `IA : ${p.erreurIA}`].filter(Boolean);
     t = `Dernière recherche ${quand}, ${p.nouvelles} nouvelle${p.nouvelles > 1 ? 's' : ''}`;
     const lues = p.sources.filter((s) => !s.erreur).map((s) => `${s.nom} : ${s.trouvees} lue${s.trouvees > 1 ? 's' : ''}`);
     if (lues.length) t += ` (${lues.join(', ')})`;
@@ -248,7 +249,7 @@ function dessinerTableau(liste) {
     const aucune = !d.offres.length;
     const prete = d.sources.some((s) => s.prete);
     zone.innerHTML = aucune && !prete
-      ? `<div class="vide"><h2>Il manque une source d'annonces</h2><p>Pour remplir le tableau, crée un accès gratuit à France Travail ou à La bonne alternance et colle la clé dans les réglages.</p><button class="fort" data-aller="reglages">Ouvrir les réglages</button></div>`
+      ? `<div class="vide"><h2>Il manque une source d'annonces</h2><p>Pour remplir le tableau, crée un accès gratuit à Adzuna ou à La bonne alternance et colle la clé dans les réglages.</p><button class="fort" data-aller="reglages">Ouvrir les réglages</button></div>`
       : aucune
         ? `<div class="vide"><h2>${d.collecte.enCours ? 'Recherche en cours' : 'Aucune annonce pour le moment'}</h2><p>${d.collecte.enCours ? 'Les premières annonces arrivent dans quelques instants.' : 'Lance une recherche, ou élargis le rayon et les mots-clés dans les réglages.'}</p></div>`
         : `<div class="vide"><h2>Aucune annonce avec ces filtres</h2><p>Retire un filtre pour en voir plus.</p><button data-effacer>Effacer les filtres</button></div>`;
@@ -342,6 +343,59 @@ function dessinerStats(liste) {
     return `<section><h2>${titre}</h2><table class="barres"><tbody>${l.slice(0, 12).map(([nom, n]) => `<tr title="${esc(nom)} : ${n} annonce${n > 1 ? 's' : ''} sur ${total}"><th scope="row">${cliquable(filtre, nom) ? `<button data-filtre="${filtre}" data-valeur="${esc(nom)}">${esc(nom)}</button>` : esc(nom)}</th><td><i style="width:${(n / max) * 100}%"></i></td><td>${nf.format(n)} · ${Math.round((n / total) * 100)} %</td></tr>`).join('')}</tbody></table></section>`;
   }).join('')}</div>`;
 }
+
+/* ---------- Sociétés à contacter ---------- */
+
+const choixSocietes = { texte: '', etat: '' };
+const ETATS_SOCIETE = { '': 'À contacter', contactee: 'Contactées', retiree: 'Retirées' };
+const societesDe = (etat) => (d.societes ?? []).filter((s) => s.etat === etat);
+const titreSocietes = () => `${pluriel(societesDe('').length, 'société')} à contacter`;
+
+function dessinerSocietes() {
+  const zone = $('#societes');
+  if (!(d.societes ?? []).length) {
+    const cles = d.reglages.cles?.francetravailId && d.reglages.cles?.francetravailSecret;
+    const erreur = d.bilanSocietes?.erreur;
+    zone.innerHTML = `<div class="vide"><h2>${cles ? 'Aucune société pour le moment' : 'Il manque les clés France Travail'}</h2>
+      <p>${erreur ? `La Bonne Boite : ${esc(erreur)}.` : cles ? 'Lance une recherche avec « Chercher maintenant ».' : "La Bonne Boite repère les sociétés qui recrutent des développeurs, même sans annonce. Ajoute cette API à ton application francetravail.io, puis colle ses clés dans les réglages."}</p>
+      <button data-aller="reglages">Ouvrir les réglages</button></div>`;
+    return;
+  }
+  if (!$('#chercher-societe')) {
+    zone.innerHTML = `<p class="chapeau">Elles recrutent souvent des développeurs autour de chez toi, même sans annonce en ligne. Une candidature spontanée peut suffire.</p>
+      <form id="chercher-societe"><input type="search" name="texte" placeholder="Société, ville, activité…" aria-label="Rechercher une société">
+      <select name="etat" aria-label="Sociétés affichées"></select></form>
+      <ul class="societes"></ul><p class="aide">Source : France Travail, La Bonne Boite. Liste relue une fois par semaine.</p>`;
+    const form = $('#chercher-societe');
+    form.texte.value = choixSocietes.texte;
+    form.oninput = () => { Object.assign(choixSocietes, { texte: form.texte.value, etat: form.etat.value }); dessinerSocietes(); };
+    form.onsubmit = (e) => e.preventDefault();
+  }
+  const choix = $('#chercher-societe').etat;
+  choix.innerHTML = Object.entries(ETATS_SOCIETE).map(([v, nom]) => `<option value="${v}">${nom} (${societesDe(v).length})</option>`).join('');
+  choix.value = choixSocietes.etat;
+  const mots = plat(choixSocietes.texte).split(/\s+/).filter(Boolean);
+  const liste = societesDe(choixSocietes.etat).filter((s) => { const foin = plat(`${s.nom} ${s.ville} ${s.activite}`); return mots.every((m) => foin.includes(m)); })
+    .sort((a, b) => b.fort - a.fort || b.potentiel - a.potentiel || (a.km ?? 1e9) - (b.km ?? 1e9));
+  $('.societes', zone).innerHTML = liste.slice(0, 300).map((s) => `<li data-siret="${esc(s.siret)}">
+      <div><h2>${esc(s.nom)}</h2><p>${[esc(s.ville), s.km === null ? '' : `${nf.format(s.km)} km`].filter(Boolean).join(', ')}</p></div>
+      <div><p>${esc(s.activite)}</p><p>${esc(s.effectif)}</p>${s.fort ? '<span class="puce">Recrute beaucoup</span>' : ''}</div>
+      <div class="liens"><a href="https://www.google.com/search?q=${encodeURIComponent(`${s.nom} ${s.ville} recrutement contact`)}" target="_blank" rel="noopener noreferrer">Chercher un contact</a>
+        <a href="https://annuaire-entreprises.data.gouv.fr/etablissement/${encodeURIComponent(s.siret)}" target="_blank" rel="noopener noreferrer">Fiche officielle</a></div>
+      <div class="gestes">${s.etat === '' ? '<button data-etat="contactee">Contactée</button><button data-etat="retiree">Retirer</button>' : '<button data-etat="">Remettre à contacter</button>'}</div></li>`).join('') || '<li>Aucune société avec cette recherche.</li>';
+}
+
+$('#societes').addEventListener('click', essayer(async (e) => {
+  if (e.target.dataset.aller) return aller(e.target.dataset.aller);
+  const { etat } = e.target.dataset;
+  const siret = e.target.closest('[data-siret]')?.dataset.siret;
+  if (etat === undefined || !siret) return;
+  const s = d.societes.find((x) => x.siret === siret);
+  const avant = s.etat;
+  const changer = async (v) => { s.etat = (await api(`societes/${siret}`, 'PATCH', { etat: v })).etat; dessiner(); };
+  await changer(etat);
+  dire(etat === 'contactee' ? `${s.nom} est notée comme contactée.` : etat ? `${s.nom} est retirée.` : `${s.nom} est à contacter.`, 'Annuler', essayer(() => changer(avant)));
+}));
 
 /* ---------- Fiche d'une annonce ---------- */
 
@@ -663,8 +717,8 @@ function dessinerReglages() {
       <label class="champ"><span>Métiers recherchés, un par ligne</span><textarea name="mots" rows="6">${esc(r.mots.join('\n'))}</textarea></label>
     </fieldset>
     <fieldset><legend>Sources automatiques</legend>
-      <p class="aide">Toutes gratuites. Une seule suffit pour commencer.</p>
-      <p><a href="https://francetravail.io" target="_blank" rel="noopener">France Travail</a> : crée un compte, une application, puis ajoute-lui l'API « Offres d'emploi ».</p>
+      <p class="aide">Toutes gratuites. Pour des annonces, commence par Adzuna ou La bonne alternance.</p>
+      <p><a href="https://francetravail.io" target="_blank" rel="noopener">France Travail</a> : crée un compte, une application, puis ajoute-lui l'API « La Bonne Boite » pour remplir l'onglet Sociétés. Les offres d'emploi demandent un accès séparé, <a href="https://francetravail.io/contact" target="_blank" rel="noopener">accordé sur demande</a>.</p>
       <div class="duo">${cle('francetravailId', 'Identifiant client')}${cle('francetravailSecret', 'Clé secrète')}</div>
       <p><a href="https://api.apprentissage.beta.gouv.fr" target="_blank" rel="noopener">La bonne alternance</a> : crée un compte, puis un jeton d'accès de production.</p>
       ${cle('labonnealternance', "Jeton d'accès")}

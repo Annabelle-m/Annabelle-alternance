@@ -8,10 +8,12 @@ process.env.PAUSE_IA_MS = '0';
 process.env.CODE_INSTALLATION = 'code-test';
 process.env.CRON_SECRET = 'cron-test';
 const vraiFetch = globalThis.fetch;
-const { appels, erreurFT, reponseGemini } = await import('./faux-reseau.js');
+process.env.PAUSE_LBB_MS = '0';
+const { appels, boites, erreurFT, reponseGemini } = await import('./faux-reseau.js');
 const { Carnet, lireReglages, ecrireReglages, lireValeur, requete } = await import('../src/base.js');
 const { traiter } = await import('../src/app.js');
 const { abonner, composer, envoyer } = await import('../src/notifications.js');
+const { listerSocietes, marquerSociete } = await import('../src/societes.js');
 const { ajouter, collecter, tester } = await import('../src/collecte.js');
 const { trouverContact, trouverContrat, trouverExperience, trouverStack, rangerStack, semblePertinent } = await import('../src/extraction.js');
 const { distanceKm } = await import('../src/geo.js');
@@ -29,6 +31,7 @@ const changer = async (re, champs) => {
 beforeEach(async () => {
   await requete('delete from offres');
   await requete('delete from valeurs');
+  await requete('delete from societes');
   await cles();
   reponseGemini.valeur = null;
   appels.length = 0;
@@ -189,13 +192,34 @@ test('une seule notification par passage, et aucune au suivant', async () => {
 test('refus de France Travail : la cause est dite et les autres sources continuent', async () => {
   erreurFT.valeur = 'invalid_scope';
   await collecter();
-  const refus = (await lireValeur('passage')).sources[0].erreur;
+  const { erreur: refus, fermee } = (await lireValeur('passage')).sources[0];
   erreurFT.valeur = 'invalid_client';
   const [ft] = await tester();
   erreurFT.valeur = null;
-  assert.match(refus, /pas activée/);
+  assert.match(refus, /réserve l'accès/);
+  assert.equal(fermee, true);
   assert.match(ft.detail, /clé secrète refusés/);
   assert.ok(await offre(/Product builder/));
+});
+
+test('La Bonne Boite : sociétés listées, gestes gardés, relecture une fois par semaine', async () => {
+  await collecter();
+  const reglages = await lireReglages();
+  const [a] = (await listerSocietes(reglages)).filter((s) => s.nom === 'FICTIF LOGICIEL');
+  assert.equal(a.effectif, '10 à 19 salariés');
+  assert.ok(a.km > 5 && a.km < 12);
+  await marquerSociete(a.siret, 'retiree');
+  const lectures = () => appels.filter((u) => String(u.url ?? u).includes('labonneboite')).length;
+  const avant = lectures();
+  assert.ok(avant > 0);
+  await collecter();
+  assert.equal(lectures(), avant);
+  await requete("update valeurs set valeur = valeur || '{\"date\":\"2020-01-01T00:00:00Z\"}' where cle = 'societes'");
+  await collecter();
+  assert.ok(lectures() > avant);
+  const apres = await listerSocietes(reglages);
+  assert.equal(apres.length, boites.length);
+  assert.equal(apres.find((s) => s.siret === a.siret).etat, 'retiree');
 });
 
 test('texte des notifications', () => {
@@ -207,7 +231,7 @@ test('texte des notifications', () => {
 test('le test des connexions dit ce qui répond', async () => {
   await cles({ adzunaId: '' });
   const etats = Object.fromEntries((await tester()).map((x) => [x.nom, x.etat]));
-  assert.deepEqual(etats, { 'France Travail': 'ok', 'La bonne alternance': 'ok', Adzuna: 'absent', 'Gemini (IA)': 'absent', 'Adresses et distances': 'ok', 'Annuaire des entreprises': 'ok' });
+  assert.deepEqual(etats, { 'France Travail': 'ok', 'La bonne alternance': 'ok', Adzuna: 'absent', 'La Bonne Boite': 'ok', 'Gemini (IA)': 'absent', 'Adresses et distances': 'ok', 'Annuaire des entreprises': 'ok' });
 });
 
 test('lecture par règles', () => {

@@ -170,6 +170,15 @@ dialog::backdrop { background: rgb(51 37 90 / .55); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 24px; }
 dl { display: grid; grid-template-columns: 120px 1fr; gap: 7px 12px; margin: 0 0 24px; }
 dt { color: var(--gris); } dd { margin: 0; overflow-wrap: anywhere; }
+#societes { padding: 24px 28px; }
+#chercher-societe { display: flex; gap: 8px; margin-bottom: 8px; }
+#chercher-societe input { flex: 1; min-width: 0; height: 44px; }
+.societes { list-style: none; margin: 0 0 16px; padding: 0; }
+.societes li { display: grid; grid-template-columns: 1.3fr 1.3fr auto auto; gap: 8px 24px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--trait); overflow-wrap: anywhere; }
+.societes h2 { font-size: 17px; margin: 0 0 2px; }
+.societes p { margin: 0; color: var(--gris); font-size: 14px; }
+.liens { display: grid; gap: 2px; font-size: 14px; }
+.gestes { display: flex; gap: 8px; }
 .annonce { border-top: 1px solid var(--trait); padding-top: 18px; margin-top: 22px; }
 .annonce > p { margin: 0 0 10px; }
 .texte { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 68ch; font-size: 16px; }
@@ -219,6 +228,13 @@ details summary { cursor: pointer; margin-bottom: 12px; font-weight: 550; }
   #panneau { position: static; margin-top: 8px; box-shadow: none; }
   .trier { display: grid !important; }
   .duo { grid-template-columns: 1fr; }
+  nav button { font-size: 12px; }
+  #societes { padding: 20px 16px; }
+  #chercher-societe { flex-wrap: wrap; }
+  #chercher-societe > * { flex: 1 1 100%; }
+  .societes li { grid-template-columns: minmax(0, 1fr); }
+  .liens { display: flex; gap: 18px; }
+  .gestes button { flex: 1; }
 
   #tableau table, #tableau tbody { display: block; }
   #tableau thead { display: none; }

@@ -9,6 +9,9 @@ import { composer, envoyer } from './notifications.js';
 import * as francetravail from './sources/francetravail.js';
 import * as labonnealternance from './sources/labonnealternance.js';
 import * as adzuna from './sources/adzuna.js';
+import { ApiFermee } from './sources/francetravail-acces.js';
+import * as labonneboite from './sources/labonneboite.js';
+import { actualiserSocietes, societesPretes } from './societes.js';
 
 const SOURCES = [
   { nom: 'France Travail', prete: (c) => c.francetravailId && c.francetravailSecret, ...francetravail },
@@ -231,6 +234,7 @@ async function parcourir(source, carnet, reglages, { finAvant, avancer }) {
     }
   } catch (e) {
     ligne.erreur = direErreur(e);
+    ligne.fermee = e instanceof ApiFermee; // à demander une fois pour toutes, inutile de le rappeler à chaque passage
   }
   await carnet.enregistrer();
   return ligne;
@@ -260,6 +264,8 @@ export async function collecter() {
     const bilan = { sources: suiteIA ? avant.sources : [], nouvelles: suiteIA ? avant.nouvelles : 0, erreurIA: '', reste: '' };
     const carnet = await Carnet.charger();
     if (!suiteIA) {
+      if (societesPretes(reglages.cles)) await avancer('Recherche sur La Bonne Boite');
+      await actualiserSocietes(reglages);
       for (const source of SOURCES.filter((s) => s.prete(reglages.cles))) {
         const ligne = await parcourir(source, carnet, reglages, { finAvant, avancer });
         bilan.sources.push(ligne);
@@ -322,6 +328,10 @@ export async function tester() {
       const n = (await s.chercher({ cles, centre, rayon, mots: ['développeur'] })).length;
       return `${n} annonce${n > 1 ? 's' : ''} trouvée${n > 1 ? 's' : ''}`;
     }]),
+    ['La Bonne Boite', societesPretes(cles), async () => {
+      const n = (await labonneboite.chercher({ cles, centre, rayon }, { metiers: ['M1855'], pages: 1 })).length;
+      return `${n} société${n > 1 ? 's' : ''} trouvée${n > 1 ? 's' : ''}`;
+    }],
     [reglages.iaFournisseur === 'ollama' ? 'Ollama (IA)' : 'Gemini (IA)', iaPrete(reglages), () => verifierIA(reglages)],
     ['Adresses et distances', true, async () => ((await geocoder(reglages.adresse)) ? 'répond' : 'adresse introuvable')],
     ['Annuaire des entreprises', true, async () => { await adresseEntreprise('La Poste', 'Bordeaux'); return 'répond'; }],

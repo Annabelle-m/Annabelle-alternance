@@ -2,6 +2,7 @@
 import * as acces from './acces.js';
 import { Carnet, ecrireReglages, lireReglages, lireValeur, listerOffres } from './base.js';
 import { ajouter, collecter, lireEtat, preparer, relire, sourcesPretes, tester } from './collecte.js';
+import { ETATS, listerSocietes, marquerSociete } from './societes.js';
 import { CONTRATS, trouverContact, trouverStack } from './extraction.js';
 import { distanceKm, geocoder } from './geo.js';
 import { iaPrete } from './ia.js';
@@ -186,10 +187,11 @@ async function api(req, res, chemin) {
   const vue = async (o) => resumer(o, await lireReglages());
   switch (`${req.method} ${nom}${id ? '/:id' : ''}${action ? `/${action}` : ''}`) {
     case 'GET etat': {
-      const [offres, reglages, collecte, passage] = await Promise.all([listerOffres(), lireReglages(), lireEtat(), lireValeur('passage')]);
+      const reglages = await lireReglages();
+      const [offres, collecte, passage, societes, bilanSocietes] = await Promise.all([listerOffres(), lireEtat(), lireValeur('passage'), listerSocietes(reglages), lireValeur('societes')]);
       return {
         offres: offres.map((o) => resumer(o, reglages)), reglages: reglagesVisibles(reglages), collecte, passage, enLigne,
-        sources: sourcesPretes(reglages), iaPrete: iaPrete(reglages), enAttenteIA: offres.filter((o) => !o.ia && o.statut === 'active').length,
+        societes, bilanSocietes, sources: sourcesPretes(reglages), iaPrete: iaPrete(reglages), enAttenteIA: offres.filter((o) => !o.ia && o.statut === 'active').length,
       };
     }
     case 'GET collecte': return lireEtat();
@@ -219,6 +221,13 @@ async function api(req, res, chemin) {
       const date = Number.isNaN(Date.parse(c.date)) ? '' : new Date(c.date).toISOString();
       const r = await ajouter({ url: lienSur(c.url), site: court(c.site, 60), titre, entreprise: court(c.entreprise), lieu: court(c.lieu), contrat: court(c.contrat, 60), texte: enTexte(c.texte).slice(0, 30000), date });
       return { ...r, offre: await vue(r.offre) };
+    }
+    case 'PATCH societes/:id': {
+      const { etat } = await corpsJson(req);
+      if (!ETATS.includes(etat)) throw new Refus(400, 'Choix inconnu');
+      const s = await marquerSociete(id, etat);
+      if (!s) throw new Refus(404, 'Société introuvable');
+      return s;
     }
     case 'POST collecte':
       if (!sourcesPretes(await lireReglages()).some((s) => s.prete)) throw new Refus(400, 'Ajoute au moins une source dans les réglages.');

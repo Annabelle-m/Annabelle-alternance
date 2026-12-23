@@ -1,68 +1,115 @@
 # Annabelle Alternance
 
-Tableau personnel des annonces de développeur autour de chez soi, protégé par un mot de passe et utilisable sur téléphone.
+**Français** · [English](README.en.md)
 
-La même application marche de deux façons :
+Les annonces de développeur autour de chez soi, réunies dans un seul tableau, pour repérer les entreprises à contacter pour une alternance.
 
-- **En ligne** : pages et API sur Vercel, base Postgres sur Neon.
-- **Sur l'ordinateur** : `npm start`, avec une base Postgres embarquée (PGlite) dans `data/base`.
+L'application interroge plusieurs sources d'offres, regroupe les doublons, remplit les colonnes (société, adresse, stack, expérience, contact) et prévient quand une annonce arrive. Elle est faite pour une seule personne, protégée par un mot de passe, et fonctionne avec des services gratuits.
 
-## Sur l'ordinateur
+![Le tableau des annonces sur ordinateur, avec des données fictives](docs/ordinateur.jpg)
 
-Il faut Node.js 22 ou plus récent.
+<img src="docs/telephone.jpg" alt="Les annonces en fiches sur téléphone, avec des données fictives" width="260">
 
-```
+*Captures réalisées avec des annonces fictives.*
+
+## Fonctions
+
+- **Tableau** : société et adresse, poste, contrat, frontend, backend, autres outils, expérience, contact, sites de publication, date et distance.
+- **Recherche** : barre de recherche, contrat et distance, puis une recherche avancée (stack, expérience, lecture, site, annonces supprimées ou écartées, contact).
+- **Carte et statistiques** : elles suivent les mêmes filtres que le tableau.
+- **Doublons** : une offre publiée sur plusieurs sites garde une seule ligne.
+- **Suppression durable** : une annonce supprimée ne revient pas à la recherche suivante.
+- **Texte archivé** : le texte de l'annonce reste lisible après son retrait du site, en entier ou en extrait selon la source.
+- **Favoris** : pour les sites sans collecte automatique, un bouton de navigateur copie l'annonce ouverte dans le tableau.
+- **Téléphone** : application installable, avec notifications push.
+- **Export** : fichier CSV pour Excel ou Numbers.
+
+## Démarrer sur son ordinateur
+
+Il faut [Node.js](https://nodejs.org) 22 ou plus récent.
+
+```bash
+git clone https://github.com/Annabelle-m/Annabelle-application.git
+cd Annabelle-application
 npm install
 npm start
 ```
 
-La page s'ouvre sur http://localhost:3333 et demande de choisir un mot de passe.
+La page s'ouvre sur http://localhost:3333 et demande de choisir un mot de passe. La base de données est créée dans `data/base`, sans rien installer d'autre.
 
-## En ligne
+Il reste à ajouter au moins une source d'annonces dans l'onglet **Réglages**, puis à cliquer sur **Chercher maintenant**.
 
-Variables à définir dans le projet Vercel :
+## Clés gratuites
 
-| Variable | Rôle |
-|---|---|
-| `DATABASE_URL` | Adresse de la base Postgres |
-| `CODE_INSTALLATION` | Code demandé une seule fois, pour créer le mot de passe |
-| `CRON_SECRET` | Protège la recherche automatique, 16 caractères au moins |
+Les clés se collent dans l'onglet Réglages. Elles sont gardées dans la base de données, jamais dans le code.
 
-Les tables se créent toutes seules. La recherche tourne quatre fois par jour (`vercel.json`).
-
-Mot de passe oublié : exécuter `delete from valeurs where cle = 'acces'; delete from sessions;` dans la base, puis en choisir un nouveau avec le code d'installation.
-
-## Clés gratuites à créer
-
-À coller dans l'onglet Réglages. Une seule source suffit pour commencer.
-
-| Service | Où | Ce qu'il apporte |
+| Service | Ce qu'il apporte | Où créer la clé |
 |---|---|---|
-| France Travail | https://francetravail.io : compte, application, API « Offres d'emploi » | Ses offres et celles de ses sites partenaires, tous contrats |
-| La bonne alternance | https://api.apprentissage.beta.gouv.fr : compte, jeton de production | Offres d'alternance, partenaires compris |
-| Adzuna (facultatif) | https://developer.adzuna.com | Agrégateur, extrait du texte seulement |
-| Gemini (IA) | https://aistudio.google.com/apikey | Tri, colonnes, doublons douteux |
+| France Travail | Ses offres et celles de ses partenaires, tous contrats | [francetravail.io](https://francetravail.io) : une application, avec l'API « Offres d'emploi » |
+| La bonne alternance | Des offres d'alternance | [api.apprentissage.beta.gouv.fr](https://api.apprentissage.beta.gouv.fr) : un jeton de production |
+| Adzuna, facultatif | Un agrégateur, avec un extrait du texte seulement | [developer.adzuna.com](https://developer.adzuna.com) |
+| Gemini, facultatif | Le tri par IA, les colonnes et les doublons douteux | [Google AI Studio](https://aistudio.google.com/apikey) |
 
-Le bouton « Tester les connexions » des Réglages dit ensuite quels services répondent. Les adresses (Géoplateforme) et l'annuaire des entreprises marchent sans clé.
+**Tester les connexions**, dans les Réglages, indique quels services répondent et pourquoi un accès est refusé. Les adresses (Géoplateforme) et l'annuaire des entreprises fonctionnent sans clé.
 
-Avec Gemini gratuit, Google peut utiliser les textes envoyés pour améliorer ses produits. Seules les annonces sont envoyées, jamais l'adresse personnelle ni les notes. Pour ne rien envoyer, choisir Ollama dans les réglages.
+## Mettre en ligne
 
-## Favoris : LinkedIn, Indeed, Glassdoor, HelloWork, Welcome to the Jungle
+L'application est prévue pour [Vercel](https://vercel.com), avec une base Postgres, par exemple chez [Neon](https://neon.com).
 
-Pas de collecte automatique directe : ces sites n'ont pas d'accès gratuit prévu pour cela. L'onglet Favoris garde leurs liens de recherche, et d'autres au choix. Sa pastille compte les annonces non lues qui viennent de ces sites. Dans cet onglet, glisser « Garder l'annonce » dans la barre de favoris, puis cliquer dessus quand une annonce est ouverte. Le texte est copié dans le tableau et la même offre trouvée ailleurs est regroupée sur sa ligne.
+1. Créer une base Postgres et copier son adresse de connexion.
+2. Importer le dépôt dans Vercel et définir ces variables :
 
-## Téléphone et notifications
+   | Variable | Rôle |
+   |---|---|
+   | `DATABASE_URL` | Adresse de la base Postgres |
+   | `CODE_INSTALLATION` | Code demandé une seule fois, pour créer le mot de passe |
+   | `CRON_SECRET` | Protège la recherche automatique, 16 caractères au moins |
 
-L'application s'installe depuis le navigateur (sur iPhone : Partager, puis « Sur l'écran d'accueil »). Les notifications s'activent dans Réglages, appareil par appareil. Un seul message part par recherche, même pour plusieurs annonces.
+3. Déployer, ouvrir le site, puis créer le mot de passe avec le code d'installation.
 
-La recherche tourne sur le serveur, jamais sur le téléphone. Le téléphone ne peut donc utiliser l'application que si elle est en ligne, car les notifications demandent une adresse en HTTPS.
+Les tables se créent toutes seules. La recherche tourne quatre fois par jour, à 5 h, 10 h, 15 h et 20 h UTC (`vercel.json`).
 
-## Bon à savoir
+**Mot de passe oublié :** exécuter cette commande dans la base, puis en choisir un nouveau avec le code d'installation.
 
-- Sur l'ordinateur, la recherche se relance toutes les 6 heures (réglable) tant que l'application est ouverte.
-- Une annonce supprimée reste en mémoire pour ne pas revenir. Elle se retrouve avec le filtre « Supprimées ».
-- L'IA peut se tromper : ses rejets sont visibles avec le filtre « Écartées par l'IA ».
-- Les distances sont à vol d'oiseau. Beaucoup d'annonces ne donnent que la ville : le point est alors au centre de la commune, sauf si l'annuaire public des entreprises donne l'adresse.
-- La base contient aussi les clés des services : ne pas la partager.
+```sql
+delete from valeurs where cle = 'acces';
+delete from sessions;
+```
 
-Tests : `npm test`
+## Comment ça marche
+
+1. **Collecte** : chaque source est interrogée autour de l'adresse, dans le rayon choisi.
+2. **Premier tri** : des règles simples gardent les intitulés de développeur, d'IA et de produit.
+3. **Lecture** : la stack, le contrat, l'expérience et le contact sont extraits du texte.
+4. **Doublons** : société, intitulé, lieu et texte sont comparés.
+5. **IA** : si elle est configurée, elle relit les annonces, complète les colonnes et tranche les doublons douteux.
+6. **Notification** : un seul message part, même pour plusieurs nouvelles annonces.
+
+```
+api/          point d'entrée sur Vercel
+server.js     serveur local
+src/           collecte, doublons, IA, accès, notifications
+src/sources/   une source d'annonces par fichier
+public/        interface en HTML, CSS et JavaScript, sans framework
+test/          tests, avec un faux réseau
+```
+
+Base : Postgres en ligne, [PGlite](https://pglite.dev) en local. Carte : [Leaflet](https://leafletjs.com) et OpenStreetMap.
+
+```bash
+npm test
+```
+
+## Limites
+
+- LinkedIn, Indeed, Glassdoor, HelloWork et Welcome to the Jungle ne sont pas parcourus automatiquement : l'onglet Favoris garde les liens de recherche et permet d'enregistrer une annonce à la fois.
+- L'IA trie les annonces collectées, mais ne cherche pas elle-même sur le web. Elle peut se tromper : ses rejets restent visibles dans la recherche avancée, sous « Écartées par l'IA ».
+- Les distances sont à vol d'oiseau. Si l'annonce ne donne que la ville, le point est placé au centre de la commune, sauf si l'annuaire des entreprises fournit l'adresse.
+- En local, la recherche tourne toutes les 6 heures (réglable), et seulement quand l'application est ouverte.
+- Les notifications sur téléphone demandent la version en ligne. Sur iPhone, il faut d'abord ajouter l'application à l'écran d'accueil.
+
+## Données personnelles
+
+- La base contient les clés des services : elle ne doit pas être partagée.
+- Avec Gemini gratuit, Google peut utiliser les textes reçus pour améliorer ses produits. Seules les annonces sont envoyées, jamais l'adresse personnelle ni les notes.
+- En local, [Ollama](https://ollama.com) permet de garder l'analyse par IA sur l'ordinateur.

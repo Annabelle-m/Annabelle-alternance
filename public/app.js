@@ -718,7 +718,7 @@ function dessinerReglages() {
     </fieldset>
     <fieldset><legend>Sources automatiques</legend>
       <p class="aide">Toutes gratuites. Pour des annonces, commence par Adzuna ou La bonne alternance.</p>
-      <p><a href="https://francetravail.io" target="_blank" rel="noopener">France Travail</a> : crée un compte, une application, puis ajoute-lui l'API « La Bonne Boite » pour remplir l'onglet Sociétés. Les offres d'emploi demandent un accès séparé, <a href="https://francetravail.io/contact" target="_blank" rel="noopener">accordé sur demande</a>.</p>
+      <p><a href="https://francetravail.io" target="_blank" rel="noopener">France Travail</a> : crée un compte, une application, puis ajoute-lui l'API « La Bonne Boite » pour remplir l'onglet Sociétés. Ses offres d'emploi, elles, sont réservées aux organismes qui ont un SIRET.</p>
       <div class="duo">${cle('francetravailId', 'Identifiant client')}${cle('francetravailSecret', 'Clé secrète')}</div>
       <p><a href="https://api.apprentissage.beta.gouv.fr" target="_blank" rel="noopener">La bonne alternance</a> : crée un compte, puis un jeton d'accès de production.</p>
       ${cle('labonnealternance', "Jeton d'accès")}

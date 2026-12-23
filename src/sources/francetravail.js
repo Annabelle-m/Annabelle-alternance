@@ -6,7 +6,7 @@ import { ApiFermee, jeton } from './francetravail-acces.js';
 const RECHERCHE = 'https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search';
 const PAGE = 150;
 const PAGES_MAX = 4;
-const FERMEE = "clés reconnues, mais France Travail réserve l'accès à ses offres. Il se demande sur francetravail.io/contact";
+const FERMEE = "clés reconnues, mais France Travail réserve l'accès à ses offres aux organismes qui ont un SIRET";
 
 export function lireOffre(o) {
   const url = o.origineOffre?.urlOrigine || `https://candidat.francetravail.fr/offres/recherche/detail/${o.id}`;

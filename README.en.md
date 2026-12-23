@@ -49,7 +49,7 @@ Paste the keys in the Réglages tab. They are stored in the database, never in t
 | Adzuna | A job ad aggregator, with only an excerpt of the text | [developer.adzuna.com](https://developer.adzuna.com) |
 | La bonne alternance | Work-study ads | [api.apprentissage.beta.gouv.fr](https://api.apprentissage.beta.gouv.fr): a production token |
 | France Travail, La Bonne Boite | Companies to contact, without ads | [francetravail.io](https://francetravail.io): an application with the "La Bonne Boite" API |
-| France Travail, Offres d'emploi | Its own ads and its partners' ads | Restricted access, requested [through the contact form](https://francetravail.io/contact) |
+| France Travail, Offres d'emploi | Its own ads and its partners' ads | Restricted access, requested with a SIRET (French business number) on [francetravail.io](https://francetravail.io) |
 | Gemini, optional | AI sorting, column filling and unclear duplicates | [Google AI Studio](https://aistudio.google.com/apikey) |
 
 **Tester les connexions** (test connections), in the settings, shows which services respond and why access is refused. Address lookup (Géoplateforme) and the French company directory work without a key.

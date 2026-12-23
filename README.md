@@ -49,7 +49,7 @@ Les clés se collent dans l'onglet Réglages. Elles sont gardées dans la base d
 | Adzuna | Un agrégateur d'annonces, avec un extrait du texte seulement | [developer.adzuna.com](https://developer.adzuna.com) |
 | La bonne alternance | Des offres d'alternance | [api.apprentissage.beta.gouv.fr](https://api.apprentissage.beta.gouv.fr) : un jeton de production |
 | France Travail, La Bonne Boite | Des sociétés à contacter, sans annonce | [francetravail.io](https://francetravail.io) : une application, avec l'API « La Bonne Boite » |
-| France Travail, Offres d'emploi | Ses offres et celles de ses partenaires | Accès restreint, à demander [par le formulaire de contact](https://francetravail.io/contact) |
+| France Travail, Offres d'emploi | Ses offres et celles de ses partenaires | Accès restreint, demande avec un SIRET sur [francetravail.io](https://francetravail.io) |
 | Gemini, facultatif | Le tri par IA, les colonnes et les doublons douteux | [Google AI Studio](https://aistudio.google.com/apikey) |
 
 **Tester les connexions**, dans les Réglages, indique quels services répondent et pourquoi un accès est refusé. Les adresses (Géoplateforme) et l'annuaire des entreprises fonctionnent sans clé.

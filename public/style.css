@@ -2,16 +2,19 @@
 @font-face { font-family: Gabarito; src: url(vendor/polices/gabarito.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
 :root {
   color-scheme: light dark;
-  --nuit: #2b1259; --nuit-clair: #43207f; --lilas: #cdbcfb; --soleil: #ffc857;
-  --page: #f3eefd; --fond: #ffffff; --creux: #f6f2fe; --encre: #22143d; --gris: #665a80; --trait: #e0d6f5;
-  --accent: #6b35c9; --sur-accent: #ffffff; --teinte: #ebe2fd; --sur-teinte: #4a2196; --barre: #7a47d8; --alerte: #b3213f; --bon: #1f7a4d;
+  --bande: #d6c9f5; --sur-bande: #33255a; --bande-doux: #5b4b85; --bande-creux: #e7defb; --soleil: #ffd68a; --bulle: #44356f;
+  --page: #f7f4fd; --fond: #ffffff; --creux: #faf8fe; --encre: #33255a; --gris: #6d6288; --trait: #e6dff5;
+  --accent: #7c5cc4; --sur-accent: #ffffff; --teinte: #f0eafc; --sur-teinte: #5d419f; --barre: #9379d3; --alerte: #b03a55; --bon: #2f7558;
+  --signes: url(signes.svg); --code: url(code.svg);
+  --degage: linear-gradient(90deg, var(--bande) 42%, transparent 60%); /* pas de signes derrière le titre */
   --titre: Gabarito, Figtree, system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --nuit: #22104a; --nuit-clair: #3b2170;
-    --page: #150c27; --fond: #1f1437; --creux: #281b45; --encre: #f0eafc; --gris: #b0a3cc; --trait: #3a2b5c;
-    --accent: #bda4fa; --sur-accent: #22104a; --teinte: #392663; --sur-teinte: #dccffd; --barre: #9b78f0; --alerte: #ff9bab; --bon: #7fd6a8;
+    --bande: #372d55; --sur-bande: #f1ecfc; --bande-doux: #c6b9e6; --bande-creux: #453a69; --bulle: #51437d;
+    --page: #1b1728; --fond: #262036; --creux: #2d2640; --encre: #ece6fa; --gris: #b0a6c8; --trait: #3e3556;
+    --accent: #c0abf5; --sur-accent: #2a2142; --teinte: #3b3158; --sur-teinte: #dccffd; --barre: #a68be6; --alerte: #ff9bab; --bon: #9bd6b8;
+    --signes: url(signes-nuit.svg); --code: url(code-nuit.svg);
   }
 }
 * { box-sizing: border-box; }
@@ -29,25 +32,23 @@ button:disabled { opacity: .6; cursor: default; }
 a { color: var(--accent); text-underline-offset: 3px; }
 h1, h2 { font-family: var(--titre); line-height: 1.15; text-wrap: balance; }
 h2 { font-size: 20px; font-weight: 650; margin: 0 0 12px; }
-.pastille { display: inline-block; min-width: 21px; padding: 0 6px; border-radius: 11px; background: var(--soleil); color: #2b1259; font: 700 13px/21px Figtree, sans-serif; text-align: center; font-variant-numeric: tabular-nums; }
+.pastille { display: inline-block; min-width: 21px; padding: 0 6px; border-radius: 11px; background: var(--soleil); color: #4a3205; font: 700 13px/21px Figtree, sans-serif; text-align: center; font-variant-numeric: tabular-nums; }
 
-/* Bandeau : les cercles rappellent la zone de recherche autour de chez soi. */
-header { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 34px 24px; padding: 18px 20px 76px; color: #fff; background: var(--nuit) url(cercles.svg) no-repeat right 60px top -190px / 600px; }
-header :focus-visible { outline-color: var(--soleil); }
-.marque { display: flex; align-items: center; gap: 12px; justify-self: start; align-self: center; color: #fff; text-decoration: none; font: 650 19px/1 var(--titre); }
+/* Bandeau : des signes de code, et une fenêtre d'éditeur quand la place le permet. */
+header { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 34px 24px; padding: 18px 20px 76px; color: var(--sur-bande); background: var(--degage), var(--signes) var(--bande); }
+@media (min-width: 1400px) { header { background: var(--code) no-repeat right 505px top 22px / 318px, var(--degage), var(--signes) var(--bande); } }
+.marque { display: flex; align-items: center; gap: 12px; justify-self: start; align-self: center; color: inherit; text-decoration: none; font: 650 19px/1 var(--titre); }
 .marque img { display: block; }
-nav { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--nuit-clair); }
-nav button { display: flex; align-items: center; gap: 7px; border: 0; background: none; color: #e4daff; padding: 7px 14px; }
-nav button:hover { color: #fff; }
-nav [aria-current] { background: #fff; color: #2b1259; }
-nav [aria-current]:hover { color: #2b1259; }
+nav { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--bande-creux); }
+nav button { display: flex; align-items: center; gap: 7px; border: 0; background: none; color: var(--bande-doux); padding: 7px 14px; }
+nav button:hover { color: var(--sur-bande); }
+nav [aria-current] { background: var(--fond); color: var(--sur-bande); }
 nav svg { display: none; width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .titre h1 { font-size: clamp(30px, 4vw, 46px); font-weight: 700; margin: 0 0 6px; font-variant-numeric: tabular-nums; }
-#etat { margin: 0; color: var(--lilas); max-width: 74ch; min-height: 1.5em; }
+#etat { margin: 0; color: var(--bande-doux); max-width: 74ch; min-height: 1.5em; }
 .boutons { display: flex; gap: 10px; justify-self: end; }
-.boutons button { padding: 10px 18px; background: var(--nuit); border-color: #8a62e0; color: #fff; }
-.boutons button:hover { border-color: #fff; }
-.boutons .fort { background: var(--soleil); color: #2b1259; border-color: var(--soleil); }
+.boutons button { padding: 10px 18px; border-color: transparent; }
+.boutons .fort { background: var(--accent); }
 
 /* Le contenu remonte sur le bandeau. */
 main, #filtres { margin-inline: 20px; background: var(--fond); }
@@ -103,7 +104,7 @@ tr:hover .poste .lien { color: var(--accent); }
 .leaflet-popup-content { font: 14px/1.4 Figtree, system-ui, sans-serif; max-height: 240px; overflow-y: auto; }
 .leaflet-popup-content ul { list-style: none; margin: 6px 0 0; padding: 0; }
 .leaflet-popup-content li { margin-bottom: 8px; }
-.leaflet-popup-content .lien { color: #6b35c9; }
+.leaflet-popup-content .lien { color: #7c5cc4; }
 
 #stats { padding: 28px 32px 48px; }
 .groupes { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 40px 56px; }
@@ -147,7 +148,7 @@ legend + * { clear: both; }
 [data-etat=erreur] span { color: var(--alerte) !important; font-weight: 600; }
 
 dialog { color: inherit; background: var(--fond); border: 0; padding: 0; }
-dialog::backdrop { background: rgb(27 10 60 / .55); }
+dialog::backdrop { background: rgb(51 37 90 / .55); }
 #fiche { margin: 0 0 0 auto; width: min(640px, 100vw); height: 100dvh; max-height: none; max-width: none; }
 #saisie { width: min(640px, 94vw); border-radius: 18px; }
 .dedans { padding: 26px 30px 40px; }
@@ -161,11 +162,11 @@ dt { color: var(--gris); } dd { margin: 0; overflow-wrap: anywhere; }
 .texte { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 68ch; font-size: 16px; }
 details summary { cursor: pointer; margin-bottom: 12px; font-weight: 550; }
 .erreur { color: var(--alerte); }
-#message { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--nuit); color: #fff; border-radius: 12px; padding: 13px 20px; display: flex; gap: 16px; z-index: 2000; width: max-content; max-width: 92vw; box-shadow: 0 6px 24px rgb(27 10 60 / .35); }
+#message { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--bulle); color: #fff; border-radius: 12px; padding: 13px 20px; display: flex; gap: 16px; z-index: 2000; width: max-content; max-width: 92vw; box-shadow: 0 6px 24px rgb(51 37 90 / .35); }
 #message button { border: 0; background: none; color: var(--soleil); padding: 0; min-height: 0; }
 #plus, #tri { display: none; }
 
-.ferme { background: var(--nuit) url(cercles.svg) no-repeat center / max(130vmin, 700px); min-height: 100dvh; display: grid; place-items: center; }
+.ferme { background: var(--signes) var(--bande); min-height: 100dvh; display: grid; place-items: center; }
 .ferme > :not(#porte, #message, script) { display: none; }
 #porte { width: min(400px, 100vw - 32px); margin: 24px 0; padding: 36px 32px 28px; background: var(--fond); border-radius: 24px; text-align: center; }
 #porte h1 { font-size: 30px; margin: 16px 0 18px; }
@@ -184,11 +185,12 @@ details summary { cursor: pointer; margin-bottom: 12px; font-weight: 550; }
   .lien, .point button, [type=checkbox] { min-height: 0; }
   .barres button { min-height: 32px; font-size: 15px; }
   body:not(.ferme) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
-  header { padding: calc(16px + env(safe-area-inset-top)) 16px 58px; gap: 18px; background-size: 420px; background-position: right -230px top -225px; }
+  header { padding: calc(16px + env(safe-area-inset-top)) 16px 58px; gap: 18px; --degage: linear-gradient(90deg, var(--bande) 62%, transparent 95%); }
   .marque img { width: 32px; height: 32px; }
-  .boutons button { flex: 1; padding-inline: 10px; }
+  .boutons { gap: 8px; }
+  .boutons button { flex: 1 1 auto; padding-inline: 6px; }
   .boutons { justify-self: stretch; flex-wrap: wrap; }
-  nav { position: fixed; inset: auto 0 0; justify-self: stretch; z-index: 1500; gap: 0; border-radius: 0; padding: 7px 6px calc(7px + env(safe-area-inset-bottom)); }
+  nav { position: fixed; inset: auto 0 0; justify-self: stretch; border-top: 1px solid var(--trait); z-index: 1500; gap: 0; border-radius: 0; padding: 7px 6px calc(7px + env(safe-area-inset-bottom)); }
   nav button { flex: 1; flex-direction: column; gap: 3px; padding: 6px 0; font-size: 13px; line-height: 1; position: relative; }
   nav svg { display: block; }
   nav .pastille { position: absolute; top: 0; left: calc(50% + 6px); }

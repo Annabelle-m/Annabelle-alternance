@@ -285,11 +285,11 @@ function dessinerCarte(liste) {
     contenu.innerHTML = `<strong>${esc(groupe[0].ville || groupe[0].adresse)}</strong>, ${nf.format(groupe[0].km)} km<ul>${groupe.map((o) => `<li>${esc(o.entreprise || 'Société non précisée')}<br><button class="lien" data-fiche="${o.id}">${esc(o.titre)}</button></li>`).join('')}</ul>`;
     contenu.addEventListener('click', (e) => { const id = e.target.dataset?.fiche; if (id) ouvrir(id); });
     const n = groupe.length;
-    L.circleMarker([groupe[0].lat, groupe[0].lon], { radius: Math.min(7 + Math.sqrt(n) * 2, 24), color: '#fff', weight: 2, fillColor: '#6b35c9', fillOpacity: 0.88 })
+    L.circleMarker([groupe[0].lat, groupe[0].lon], { radius: Math.min(7 + Math.sqrt(n) * 2, 24), color: '#fff', weight: 2, fillColor: '#7c5cc4', fillOpacity: 0.88 })
       .bindTooltip(n > 1 ? `${groupe[0].ville || groupe[0].adresse} : ${n} annonces` : (groupe[0].entreprise || groupe[0].titre))
       .bindPopup(contenu, { minWidth: 230 }).addTo(calque);
   }
-  L.circleMarker([lat, lon], { radius: 7, color: '#2b1259', weight: 3, fillColor: '#ffc857', fillOpacity: 1 }).bindTooltip(`Chez toi : ${libelle}`).addTo(calque);
+  L.circleMarker([lat, lon], { radius: 7, color: '#33255a', weight: 3, fillColor: '#ffd68a', fillOpacity: 1 }).bindTooltip(`Chez toi : ${libelle}`).addTo(calque);
   const nouveau = `${lat},${lon},${d.reglages.rayon}`;
   if (cadre !== nouveau) {
     cadre = nouveau;

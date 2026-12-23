@@ -351,6 +351,9 @@ const ETATS_SOCIETE = { '': 'À contacter', contactee: 'Contactées', retiree: '
 const societesDe = (etat) => (d.societes ?? []).filter((s) => s.etat === etat);
 const titreSocietes = () => `${pluriel(societesDe('').length, 'société')} à contacter`;
 
+// La Bonne Boite ne donne pas la page LinkedIn : le lien ouvre la recherche de sociétés sur ce nom, sans sa forme juridique.
+const lienLinkedIn = (nom) => `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(nom.replace(/\s+(SASU?|SARL|EURL|SA|SNC|SCOP)$/i, ''))}`;
+
 function dessinerSocietes() {
   const zone = $('#societes');
   if (!(d.societes ?? []).length) {
@@ -380,7 +383,8 @@ function dessinerSocietes() {
   $('.societes', zone).innerHTML = liste.slice(0, 300).map((s) => `<li data-siret="${esc(s.siret)}">
       <div><h2>${esc(s.nom)}</h2><p>${[esc(s.ville), s.km === null ? '' : `${nf.format(s.km)} km`].filter(Boolean).join(', ')}</p></div>
       <div><p>${esc(s.activite)}</p><p>${esc(s.effectif)}</p>${s.fort ? '<span class="puce">Recrute beaucoup</span>' : ''}</div>
-      <div class="liens"><a href="https://www.google.com/search?q=${encodeURIComponent(`${s.nom} ${s.ville} recrutement contact`)}" target="_blank" rel="noopener noreferrer">Chercher un contact</a>
+      <div class="liens"><a href="${lienLinkedIn(s.nom)}" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+        <a href="https://www.google.com/search?q=${encodeURIComponent(`${s.nom} ${s.ville} recrutement contact`)}" target="_blank" rel="noopener noreferrer">Chercher un contact</a>
         <a href="https://annuaire-entreprises.data.gouv.fr/etablissement/${encodeURIComponent(s.siret)}" target="_blank" rel="noopener noreferrer">Fiche officielle</a></div>
       <div class="gestes">${s.etat === '' ? '<button data-etat="contactee">Contactée</button><button data-etat="retiree">Retirer</button>' : '<button data-etat="">Remettre à contacter</button>'}</div></li>`).join('') || '<li>Aucune société avec cette recherche.</li>';
 }

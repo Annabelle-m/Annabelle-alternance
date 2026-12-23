@@ -233,7 +233,7 @@ details summary { cursor: pointer; margin-bottom: 12px; font-weight: 550; }
   #chercher-societe { flex-wrap: wrap; }
   #chercher-societe > * { flex: 1 1 100%; }
   .societes li { grid-template-columns: minmax(0, 1fr); }
-  .liens { display: flex; gap: 18px; }
+  .liens { display: flex; flex-wrap: wrap; gap: 6px 18px; }
   .gestes button { flex: 1; }
 
   #tableau table, #tableau tbody { display: block; }

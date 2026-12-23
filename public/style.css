@@ -2,14 +2,14 @@
 @font-face { font-family: Gabarito; src: url(vendor/polices/gabarito.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
 :root {
   color-scheme: light dark;
-  --bande: #bba8ea; --sur-bande: #2c1f50; --bande-doux: #453572; --bande-creux: #d3c6f4; --soleil: #ffd68a; --bulle: #44356f;
-  --page: #f3effb; --fond: #ffffff; --creux: #faf8fe; --encre: #33255a; --gris: #6d6288; --trait: #e6dff5;
-  --accent: #6b4ab8; --sur-accent: #ffffff; --teinte: #ebe3fb; --sur-teinte: #52368f; --barre: #8265ca; --alerte: #b03a55; --bon: #2f7558;
+  --bande: #35264f; --sur-bande: #ffffff; --bande-doux: #d0c5e6; --bande-creux: #49386a; --soleil: #efcb86; --bulle: #35264f;
+  --page: #f3f0f8; --fond: #ffffff; --creux: #faf8fe; --encre: #33255a; --gris: #6d6288; --trait: #e6dff5;
+  --accent: #684ba3; --sur-accent: #ffffff; --teinte: #ebe5f5; --sur-teinte: #523c80; --barre: #7b60b5; --alerte: #b03a55; --bon: #2f7558;
   --titre: Gabarito, Figtree, system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bande: #32264f; --sur-bande: #f1ecfc; --bande-doux: #c6b9e6; --bande-creux: #453a69; --bulle: #51437d;
+    --bande: #2e2247; --bande-creux: #43355f; --bulle: #51437d;
     --page: #1b1728; --fond: #262036; --creux: #2d2640; --encre: #ece6fa; --gris: #b0a6c8; --trait: #3e3556;
     --accent: #c0abf5; --sur-accent: #2a2142; --teinte: #3b3158; --sur-teinte: #dccffd; --barre: #a68be6; --alerte: #ff9bab; --bon: #9bd6b8;
   }
@@ -37,13 +37,15 @@ header { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 
 nav { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--bande-creux); }
 nav button { display: flex; align-items: center; gap: 7px; border: 0; background: none; color: var(--bande-doux); padding: 7px 14px; }
 nav button:hover { color: var(--sur-bande); }
-nav [aria-current] { background: var(--fond); color: var(--sur-bande); }
+nav [aria-current], nav [aria-current]:hover { background: #fff; color: #35264f; }
 nav svg { display: none; width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .titre h1 { font-size: clamp(30px, 4vw, 46px); font-weight: 700; margin: 0 0 6px; font-variant-numeric: tabular-nums; }
 #etat { margin: 0; color: var(--bande-doux); max-width: 74ch; min-height: 1.5em; }
 .boutons { display: flex; gap: 10px; justify-self: end; }
-.boutons button { padding: 10px 18px; border-color: transparent; }
-.boutons .fort { background: var(--accent); }
+.boutons button { padding: 10px 18px; background: var(--bande); border-color: #8573aa; color: #fff; }
+.boutons button:hover { border-color: #fff; }
+.boutons .fort { background: var(--soleil); color: #35264f; border-color: var(--soleil); }
+header :focus-visible { outline-color: var(--soleil); }
 
 /* Le contenu remonte sur le bandeau. */
 main, #filtres { margin-inline: 20px; background: var(--fond); }
@@ -99,7 +101,7 @@ tr:hover .poste .lien { color: var(--accent); }
 .leaflet-popup-content { font: 14px/1.4 Figtree, system-ui, sans-serif; max-height: 240px; overflow-y: auto; }
 .leaflet-popup-content ul { list-style: none; margin: 6px 0 0; padding: 0; }
 .leaflet-popup-content li { margin-bottom: 8px; }
-.leaflet-popup-content .lien { color: #6b4ab8; }
+.leaflet-popup-content .lien { color: #684ba3; }
 
 #stats { padding: 28px 32px 48px; }
 .groupes { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 40px 56px; }
@@ -185,7 +187,7 @@ details summary { cursor: pointer; margin-bottom: 12px; font-weight: 550; }
   .boutons { gap: 8px; }
   .boutons button { flex: 1 1 auto; padding-inline: 6px; }
   .boutons { justify-self: stretch; flex-wrap: wrap; }
-  nav { position: fixed; inset: auto 0 0; justify-self: stretch; border-top: 1px solid var(--trait); z-index: 1500; gap: 0; border-radius: 0; padding: 7px 6px calc(7px + env(safe-area-inset-bottom)); }
+  nav { position: fixed; inset: auto 0 0; justify-self: stretch; z-index: 1500; gap: 0; border-radius: 0; padding: 7px 6px calc(7px + env(safe-area-inset-bottom)); }
   nav button { flex: 1; flex-direction: column; gap: 3px; padding: 6px 0; font-size: 13px; line-height: 1; position: relative; }
   nav svg { display: block; }
   nav .pastille { position: absolute; top: 0; left: calc(50% + 6px); }

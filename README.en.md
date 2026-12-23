@@ -16,6 +16,7 @@ The app queries several job sources, merges duplicates, fills in the columns (co
 
 - **Table**: company and address, position, contract, front end, back end, other tools, experience, contact, publishing sites, date and distance.
 - **Search**: a search bar, contract and distance, plus an advanced search (stack, experience, read status, site, deleted or rejected ads, contact).
+- **Companies to contact**: firms that often hire developers nearby, even without an ad, to mark as contacted or remove.
 - **Map and statistics**: both follow the same filters as the table.
 - **Duplicates**: an ad published on several sites keeps a single row.
 - **Lasting deletion**: a deleted ad does not come back with the next search.
@@ -45,9 +46,10 @@ Paste the keys in the Réglages tab. They are stored in the database, never in t
 
 | Service | What it provides | Where to get the key |
 |---|---|---|
-| France Travail | Its own ads and its partners' ads, all contract types | [francetravail.io](https://francetravail.io): an application with the "Offres d'emploi" API |
+| Adzuna | A job ad aggregator, with only an excerpt of the text | [developer.adzuna.com](https://developer.adzuna.com) |
 | La bonne alternance | Work-study ads | [api.apprentissage.beta.gouv.fr](https://api.apprentissage.beta.gouv.fr): a production token |
-| Adzuna, optional | An aggregator, with only an excerpt of the text | [developer.adzuna.com](https://developer.adzuna.com) |
+| France Travail, La Bonne Boite | Companies to contact, without ads | [francetravail.io](https://francetravail.io): an application with the "La Bonne Boite" API |
+| France Travail, Offres d'emploi | Its own ads and its partners' ads | Restricted access, requested [through the contact form](https://francetravail.io/contact) |
 | Gemini, optional | AI sorting, column filling and unclear duplicates | [Google AI Studio](https://aistudio.google.com/apikey) |
 
 **Tester les connexions** (test connections), in the settings, shows which services respond and why access is refused. Address lookup (Géoplateforme) and the French company directory work without a key.
@@ -102,6 +104,8 @@ npm test
 
 ## Limits
 
+- France Travail no longer offers open access to its job ads. Its [public page](https://www.data.gouv.fr/dataservices/api-offres-demploi) says individuals are not eligible. The source stays in the code for anyone who is granted access.
+- La Bonne Boite provides no contact name or address: each company has a link to look them up.
 - LinkedIn, Indeed, Glassdoor, HelloWork and Welcome to the Jungle are not crawled automatically: the Favoris tab keeps the search links and lets you save one ad at a time.
 - The AI sorts the collected ads but does not search the web itself. It can be wrong: the ads it rejects stay visible in the advanced search, under "Écartées par l'IA".
 - Distances are as the crow flies. If an ad only gives a town, the point is placed at the town's centre, unless the company directory provides the address.

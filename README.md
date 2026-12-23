@@ -16,6 +16,7 @@ L'application interroge plusieurs sources d'offres, regroupe les doublons, rempl
 
 - **Tableau** : société et adresse, poste, contrat, frontend, backend, autres outils, expérience, contact, sites de publication, date et distance.
 - **Recherche** : barre de recherche, contrat et distance, puis une recherche avancée (stack, expérience, lecture, site, annonces supprimées ou écartées, contact).
+- **Sociétés à contacter** : les entreprises qui recrutent souvent des développeurs autour de soi, même sans annonce, à marquer comme contactées ou à retirer.
 - **Carte et statistiques** : elles suivent les mêmes filtres que le tableau.
 - **Doublons** : une offre publiée sur plusieurs sites garde une seule ligne.
 - **Suppression durable** : une annonce supprimée ne revient pas à la recherche suivante.
@@ -45,9 +46,10 @@ Les clés se collent dans l'onglet Réglages. Elles sont gardées dans la base d
 
 | Service | Ce qu'il apporte | Où créer la clé |
 |---|---|---|
-| France Travail | Ses offres et celles de ses partenaires, tous contrats | [francetravail.io](https://francetravail.io) : une application, avec l'API « Offres d'emploi » |
+| Adzuna | Un agrégateur d'annonces, avec un extrait du texte seulement | [developer.adzuna.com](https://developer.adzuna.com) |
 | La bonne alternance | Des offres d'alternance | [api.apprentissage.beta.gouv.fr](https://api.apprentissage.beta.gouv.fr) : un jeton de production |
-| Adzuna, facultatif | Un agrégateur, avec un extrait du texte seulement | [developer.adzuna.com](https://developer.adzuna.com) |
+| France Travail, La Bonne Boite | Des sociétés à contacter, sans annonce | [francetravail.io](https://francetravail.io) : une application, avec l'API « La Bonne Boite » |
+| France Travail, Offres d'emploi | Ses offres et celles de ses partenaires | Accès restreint, à demander [par le formulaire de contact](https://francetravail.io/contact) |
 | Gemini, facultatif | Le tri par IA, les colonnes et les doublons douteux | [Google AI Studio](https://aistudio.google.com/apikey) |
 
 **Tester les connexions**, dans les Réglages, indique quels services répondent et pourquoi un accès est refusé. Les adresses (Géoplateforme) et l'annuaire des entreprises fonctionnent sans clé.
@@ -102,6 +104,8 @@ npm test
 
 ## Limites
 
+- France Travail n'ouvre plus librement ses offres d'emploi. Sa [fiche publique](https://www.data.gouv.fr/dataservices/api-offres-demploi) indique que les particuliers n'y ont pas droit. La source reste dans le code pour qui obtient l'accès.
+- La Bonne Boite ne donne ni nom ni adresse de contact : chaque société a un lien pour les chercher.
 - LinkedIn, Indeed, Glassdoor, HelloWork et Welcome to the Jungle ne sont pas parcourus automatiquement : l'onglet Favoris garde les liens de recherche et permet d'enregistrer une annonce à la fois.
 - L'IA trie les annonces collectées, mais ne cherche pas elle-même sur le web. Elle peut se tromper : ses rejets restent visibles dans la recherche avancée, sous « Écartées par l'IA ».
 - Les distances sont à vol d'oiseau. Si l'annonce ne donne que la ville, le point est placé au centre de la commune, sauf si l'annuaire des entreprises fournit l'adresse.

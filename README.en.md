@@ -86,8 +86,8 @@ delete from sessions;
 6. **Notification**: a single message is sent, even for several new ads.
 
 ```
-api/          entry point on Vercel
-server.js     local server
+api/           entry point on Vercel
+server.js      local server
 src/           collection, duplicates, AI, access, notifications
 src/sources/   one job source per file
 public/        interface in HTML, CSS and JavaScript, no framework

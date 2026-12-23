@@ -86,8 +86,8 @@ delete from sessions;
 6. **Notification** : un seul message part, même pour plusieurs nouvelles annonces.
 
 ```
-api/          point d'entrée sur Vercel
-server.js     serveur local
+api/           point d'entrée sur Vercel
+server.js      serveur local
 src/           collecte, doublons, IA, accès, notifications
 src/sources/   une source d'annonces par fichier
 public/        interface en HTML, CSS et JavaScript, sans framework

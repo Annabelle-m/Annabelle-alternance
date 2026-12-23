@@ -36,37 +36,51 @@
     </div>
   </header>
 
-  <form id="filtres" aria-label="Filtres">
-    <input type="search" name="texte" placeholder="Société, poste, ville…" aria-label="Rechercher">
-    <button type="button" id="plus" aria-expanded="false">Filtres</button>
+  <form id="filtres" aria-label="Recherche et filtres">
+    <label class="loupe">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
+      <input type="search" name="texte" placeholder="Poste, société, ville, techno…" aria-label="Rechercher">
+    </label>
     <select name="contrat" aria-label="Contrat"></select>
-    <select name="stack" aria-label="Stack"></select>
-    <select name="site" aria-label="Site"></select>
-    <select name="experience" aria-label="Expérience">
-      <option value="">Toute expérience</option>
-      <option value="debutant">Débutant ou non précisé</option>
-      <option value="exigee">Expérience demandée</option>
+    <select name="km" aria-label="Distance">
+      <option value="">Toutes distances</option>
+      <option value="10">Moins de 10 km</option>
+      <option value="20">Moins de 20 km</option>
+      <option value="30">Moins de 30 km</option>
+      <option value="50">Moins de 50 km</option>
+      <option value="100">Moins de 100 km</option>
     </select>
-    <select name="lecture" aria-label="Lecture">
-      <option value="">Lues et non lues</option>
-      <option value="non">Non lues</option>
-      <option value="oui">Lues</option>
-    </select>
-    <label class="km">Moins de <input type="number" name="km" min="1" max="999" step="1"> km</label>
-    <label class="case"><input type="checkbox" name="contact"> Avec contact</label>
-    <select name="statut" aria-label="Annonces affichées">
-      <option value="active">En cours</option>
-      <option value="supprimee">Supprimées</option>
-      <option value="ecartee">Écartées par l'IA</option>
-    </select>
-    <select id="tri" aria-label="Trier par">
-      <option value="km:1">Les plus proches</option>
-      <option value="publieeLe:-1">Les plus récentes</option>
-      <option value="lu:1">Non lues d'abord</option>
-      <option value="entreprise:1">Société, A à Z</option>
-      <option value="titre:1">Poste, A à Z</option>
-    </select>
-    <button type="reset">Effacer les filtres</button>
+    <div class="avancee">
+      <button type="button" id="plus" aria-expanded="false" aria-controls="panneau"><span>Recherche avancée</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div id="panneau" hidden>
+        <label>Stack<select name="stack"></select></label>
+        <label>Expérience<select name="experience">
+          <option value="">Toutes</option>
+          <option value="debutant">Débutant ou non précisé</option>
+          <option value="exigee">Expérience demandée</option>
+        </select></label>
+        <label>Lecture<select name="lecture">
+          <option value="">Lues et non lues</option>
+          <option value="non">Non lues</option>
+          <option value="oui">Lues</option>
+        </select></label>
+        <label>Site<select name="site"></select></label>
+        <label>Annonces<select name="statut">
+          <option value="active">En cours</option>
+          <option value="supprimee">Supprimées</option>
+          <option value="ecartee">Écartées par l'IA</option>
+        </select></label>
+        <label class="trier">Trier par<select id="tri">
+          <option value="km:1">Les plus proches</option>
+          <option value="publieeLe:-1">Les plus récentes</option>
+          <option value="lu:1">Non lues d'abord</option>
+          <option value="entreprise:1">Société, A à Z</option>
+          <option value="titre:1">Poste, A à Z</option>
+        </select></label>
+        <label class="case"><input type="checkbox" name="contact"> Seulement avec un contact</label>
+      </div>
+    </div>
+    <button type="reset" id="effacer" class="lien" hidden>Effacer</button>
   </form>
 
   <main>

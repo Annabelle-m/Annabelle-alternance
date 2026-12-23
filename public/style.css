@@ -52,9 +52,18 @@ main, #filtres { margin-inline: 20px; background: var(--fond); }
 #filtres { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 14px 18px; margin-top: -44px; border-radius: 18px 18px 0 0; border-bottom: 1px solid var(--trait); }
 main { border-radius: 0 0 18px 18px; margin-bottom: 40px; overflow: clip; }
 #filtres[hidden] + main { margin-top: -44px; border-radius: 18px; }
-#filtres [type=search] { width: 210px; }
-#filtres select { max-width: 175px; }
-#filtres .km input { width: 68px; padding-right: 4px; }
+#filtres > select, #plus, .loupe input { height: 44px; }
+.loupe { flex: 1 1 300px; position: relative; }
+.loupe input { width: 100%; padding-left: 42px; }
+#filtres svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.loupe svg { position: absolute; left: 13px; top: 12px; color: var(--gris); pointer-events: none; }
+.avancee { position: relative; }
+#plus { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#plus[aria-expanded=true] { border-color: var(--accent); background: var(--teinte); color: var(--sur-teinte); }
+#plus[aria-expanded=true] svg { rotate: 180deg; }
+#panneau { position: absolute; z-index: 1100; right: 0; top: calc(100% + 8px); width: 320px; display: grid; gap: 12px; padding: 18px; background: var(--fond); border: 1px solid var(--trait); border-radius: 14px; box-shadow: 0 14px 36px #1b172838; }
+#panneau label:not(.case) { display: grid; gap: 4px; font-size: 14px; color: var(--gris); }
+#panneau select { width: 100%; font-size: 15px; color: var(--encre); }
 .case { display: flex; gap: 6px; align-items: center; }
 [type=checkbox] { accent-color: var(--accent); width: 17px; height: 17px; }
 
@@ -68,7 +77,6 @@ th:first-child, td:first-child { padding-left: 20px; }
 th:last-child, td:last-child { padding-right: 20px; }
 #tableau tbody tr { cursor: pointer; }
 #tableau tbody tr:last-child td { border-bottom: 0; }
-#tableau tbody tr:hover { background: var(--creux); }
 td { min-width: 70px; overflow-wrap: anywhere; }
 td small { display: block; color: var(--gris); font-size: 13px; }
 .societe { min-width: 140px; } .poste { min-width: 165px; } .pile { min-width: 104px; } .contact { min-width: 120px; }
@@ -84,7 +92,10 @@ tr:hover .poste .lien { color: var(--accent); }
 .point button::after { content: ''; position: absolute; inset: -9px; }
 .nonlue .point button { background: var(--accent); border-color: var(--accent); }
 .nonlue .poste .lien, .nonlue .societe > span { font-weight: 750; }
-.geste { text-align: right; min-width: 0; }
+/* La corbeille reste visible quand le tableau défile sur le côté. */
+#tableau tbody tr { background: var(--fond); }
+.geste { text-align: right; min-width: 0; position: sticky; right: 0; background: inherit; }
+#tableau tbody tr:hover { background: var(--creux); }
 .geste svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .geste [data-supprimer] { padding: 7px; border-color: transparent; background: none; color: var(--gris); }
 .geste [data-supprimer]:hover { color: var(--alerte); border-color: var(--alerte); }
@@ -166,7 +177,7 @@ details summary { cursor: pointer; margin-bottom: 12px; font-weight: 550; }
 .erreur { color: var(--alerte); }
 #message { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--bulle); color: #fff; border-radius: 12px; padding: 13px 20px; display: flex; gap: 16px; z-index: 2000; width: max-content; max-width: 92vw; box-shadow: 0 6px 24px rgb(51 37 90 / .35); }
 #message button { border: 0; background: none; color: var(--soleil); padding: 0; min-height: 0; }
-#plus, #tri { display: none; }
+.trier { display: none !important; }
 
 .ferme { background: var(--bande); min-height: 100dvh; display: grid; place-items: center; }
 .ferme > :not(#porte, #message, script) { display: none; }
@@ -177,6 +188,8 @@ details summary { cursor: pointer; margin-bottom: 12px; font-weight: 550; }
 #porte .erreur { min-height: 1.5em; margin: 0 0 10px; }
 
 @media (max-width: 1080px) {
+  .loupe { flex-basis: 100%; }
+  #panneau { right: auto; left: 0; }
   header { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   nav { justify-self: start; }
   .boutons { justify-self: start; }
@@ -200,13 +213,11 @@ details summary { cursor: pointer; margin-bottom: 12px; font-weight: 550; }
   main { margin-bottom: 0; border-radius: 0; }
   #filtres { padding: 14px 16px 12px; margin-top: -28px; }
   #filtres[hidden] + main { margin-top: -28px; border-radius: 18px 18px 0 0; }
-  #filtres [type=search] { flex: 1 1 58%; width: 0; }
-  #plus { display: block; }
-  #filtres:not(.ouverts) > :not([type=search], #plus, #tri) { display: none; }
-  #tri { display: block; flex: 1 1 100%; }
-  #filtres select { max-width: none; }
-  #filtres.ouverts > :is(select, .km, .case, [type=reset]) { flex: 1 1 44%; }
-  #filtres.ouverts > #tri { flex-basis: 100%; }
+  .loupe, .avancee { flex: 1 1 100%; }
+  #filtres > select { flex: 1 1 40%; min-width: 0; }
+  #plus, #panneau { width: 100%; }
+  #panneau { position: static; margin-top: 8px; box-shadow: none; }
+  .trier { display: grid !important; }
   .duo { grid-template-columns: 1fr; }
 
   #tableau table, #tableau tbody { display: block; }
@@ -219,7 +230,7 @@ details summary { cursor: pointer; margin-bottom: 12px; font-weight: 550; }
   #tableau .poste { grid-column: 2; grid-row: 1; font-size: 18px; line-height: 1.3; }
   #tableau .contrat { grid-column: 3; grid-row: 1; }
   #tableau .societe { margin-bottom: 6px; }
-  #tableau .geste { margin-top: 10px; }
+  #tableau .geste { margin-top: 10px; position: static; }
   .geste [data-supprimer] { display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-color: var(--trait); }
   .geste [data-supprimer] span { display: inline; }
   #stats, #favoris, #reglages { padding: 24px 16px 40px; }

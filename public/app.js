@@ -142,8 +142,8 @@ function options(select, titre, valeurs) {
 function remplirFiltres() {
   const uniques = (lire) => [...new Set(d.offres.filter((o) => o.statut === 'active').flatMap(lire))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
   options(f.contrat, 'Tous les contrats', ['Alternance', 'Stage', 'CDI', 'CDD', 'Autre']);
-  options(f.stack, 'Toutes les stacks', uniques((o) => [...o.front, ...o.back, ...o.outils]));
-  options(f.site, 'Tous les sites', uniques(sites));
+  options(f.stack, 'Toutes', uniques((o) => [...o.front, ...o.back, ...o.outils]));
+  options(f.site, 'Tous', uniques(sites));
 }
 
 const plat = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -187,8 +187,9 @@ function dessiner() {
   $('#compte').textContent = TITRES[vue] ?? `${pluriel(liste.length, 'annonce')}, ${pluriel(nonLues, 'non lue', 'non lues')}`;
   $('#filtres').hidden = Boolean(TITRES[vue]);
   dessinerPastilles();
-  const actifs = ['contrat', 'stack', 'site', 'experience', 'lecture', 'km'].filter((n) => f[n].value).length + f.contact.checked + (f.statut.value !== 'active');
-  $('#plus').textContent = actifs ? `Filtres (${actifs})` : 'Filtres';
+  const actifs = ['stack', 'site', 'experience', 'lecture'].filter((n) => f[n].value).length + f.contact.checked + (f.statut.value !== 'active');
+  $('#plus span').textContent = actifs ? `Recherche avancée (${actifs})` : 'Recherche avancée';
+  $('#effacer').hidden = !(actifs || f.texte.value || f.contrat.value || f.km.value);
   dessinerEtat();
   if (vue === 'tableau') dessinerTableau(liste);
   if (vue === 'carte') dessinerCarte(liste);
@@ -764,7 +765,13 @@ async function suivre() {
 $('nav').onclick = (e) => { const v = e.target.closest('button')?.dataset.vue; if (v) { aller(v); scrollTo(0, 0); } };
 $('#chercher').onclick = lancer;
 $('#ajouter').onclick = () => ouvrirSaisie();
-$('#plus').onclick = () => { $('#plus').setAttribute('aria-expanded', String(f.classList.toggle('ouverts'))); };
+function ouvrirPanneau(ouvert) {
+  $('#panneau').hidden = !ouvert;
+  $('#plus').setAttribute('aria-expanded', String(ouvert));
+}
+$('#plus').onclick = () => ouvrirPanneau($('#panneau').hidden);
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.avancee')) ouvrirPanneau(false); });
+$('.avancee').addEventListener('keydown', (e) => { if (e.key === 'Escape') { ouvrirPanneau(false); $('#plus').focus(); } });
 $('#tri').onchange = (e) => {
   const [champ, sens] = e.target.value.split(':');
   tri = { champ, sens: Number(sens) };

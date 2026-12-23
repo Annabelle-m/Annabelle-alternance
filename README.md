@@ -30,8 +30,8 @@ L'application interroge plusieurs sources d'offres, regroupe les doublons, rempl
 Il faut [Node.js](https://nodejs.org) 22 ou plus récent.
 
 ```bash
-git clone https://github.com/Annabelle-m/Annabelle-application.git
-cd Annabelle-application
+git clone https://github.com/Annabelle-m/Annabelle-alternance.git
+cd Annabelle-alternance
 npm install
 npm start
 ```

@@ -30,8 +30,8 @@ The app queries several job sources, merges duplicates, fills in the columns (co
 You need [Node.js](https://nodejs.org) 22 or later.
 
 ```bash
-git clone https://github.com/Annabelle-m/Annabelle-application.git
-cd Annabelle-application
+git clone https://github.com/Annabelle-m/Annabelle-alternance.git
+cd Annabelle-alternance
 npm install
 npm start
 ```

@@ -17,8 +17,11 @@ async function jeton({ francetravailId, francetravailSecret }) {
       scope: 'api_offresdemploiv2 o2dsoffre',
     }),
   });
-  if (!r.ok) throw new Error(r.status === 400 || r.status === 401 ? 'identifiants refusés' : `connexion impossible (${r.status})`);
-  return (await r.json()).access_token;
+  const j = await r.json().catch(() => ({}));
+  if (r.ok && j.access_token) return j.access_token;
+  if (j.error === 'invalid_client') throw new Error('identifiant client ou clé secrète refusés');
+  if (['invalid_scope', 'unauthorized_client', 'access_denied'].includes(j.error)) throw new Error("clés reconnues, mais l'API « Offres d'emploi » n'est pas activée sur ton application francetravail.io");
+  throw new Error(`connexion refusée (${j.error ?? r.status})`);
 }
 
 export function lireOffre(o) {
@@ -58,6 +61,7 @@ export async function chercher({ cles, mots, centre, rayon }) {
       const q = new URLSearchParams({ motsCles: mot, commune: centre.commune, distance: String(rayon), sort: '1', range: `${debut}-${debut + PAGE - 1}` });
       const r = await fetch(`${RECHERCHE}?${q}`, { headers: { Authorization: `Bearer ${acces}`, Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
       if (r.status === 204) break;
+      if (r.status === 401 || r.status === 403) throw new Error("accès refusé à l'API « Offres d'emploi »");
       if (!r.ok) throw new Error(`recherche refusée (${r.status})`);
       const lot = (await r.json()).resultats ?? [];
       for (const o of lot) vues.set(o.id, o);

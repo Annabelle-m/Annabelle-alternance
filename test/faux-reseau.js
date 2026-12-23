@@ -14,6 +14,7 @@ export const lba = [
 export const adzuna = [{ id: 9, title: 'Développeur Java', company: { display_name: 'Fictif Aéro' }, location: { display_name: 'Mérignac, Gironde' }, latitude: 44.84, longitude: -0.64, description: 'Java, Spring...', created: '2026-12-13T08:00:00Z', redirect_url: 'https://www.adzuna.fr/9', contract_type: 'permanent' }];
 
 export const appels = [];
+export const erreurFT = { valeur: null };
 export const reponseGemini = { valeur: null };
 const rep = (corps, status = 200) => new Response(status === 204 ? null : JSON.stringify(corps), { status });
 
@@ -21,7 +22,9 @@ globalThis.fetch = async (u, o = {}) => {
   const url = new URL(u);
   appels.push({ url, options: o });
   switch (url.host) {
-    case 'entreprise.francetravail.fr': return rep({ access_token: 'jeton' });
+    case 'entreprise.francetravail.fr':
+      if (erreurFT.valeur) return rep({ error: erreurFT.valeur }, 400);
+      return rep({ access_token: 'jeton' });
     case 'api.francetravail.io': return rep({ resultats: url.searchParams.get('motsCles') === 'développeur' ? ft : ft.slice(0, 1) }, 206);
     case 'api.apprentissage.beta.gouv.fr': return rep({ jobs: lba, recruiters: [], warnings: [] });
     case 'api.adzuna.com': return rep({ results: adzuna });

@@ -8,7 +8,7 @@ process.env.PAUSE_IA_MS = '0';
 process.env.CODE_INSTALLATION = 'code-test';
 process.env.CRON_SECRET = 'cron-test';
 const vraiFetch = globalThis.fetch;
-const { appels, reponseGemini } = await import('./faux-reseau.js');
+const { appels, erreurFT, reponseGemini } = await import('./faux-reseau.js');
 const { Carnet, lireReglages, ecrireReglages, lireValeur, requete } = await import('../src/base.js');
 const { traiter } = await import('../src/app.js');
 const { abonner, composer, envoyer } = await import('../src/notifications.js');
@@ -184,6 +184,18 @@ test('une seule notification par passage, et aucune au suivant', async () => {
   await requete("update abonnements set adresse = 'https://push.exemple/parti'");
   assert.equal(await envoyer({ titre: 't' }), 0);
   assert.equal((await requete('select 1 from abonnements')).length, 0);
+});
+
+test('refus de France Travail : la cause est dite et les autres sources continuent', async () => {
+  erreurFT.valeur = 'invalid_scope';
+  await collecter();
+  const refus = (await lireValeur('passage')).sources[0].erreur;
+  erreurFT.valeur = 'invalid_client';
+  const [ft] = await tester();
+  erreurFT.valeur = null;
+  assert.match(refus, /pas activée/);
+  assert.match(ft.detail, /clé secrète refusés/);
+  assert.ok(await offre(/Product builder/));
 });
 
 test('texte des notifications', () => {

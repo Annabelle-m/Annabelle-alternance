@@ -209,6 +209,8 @@ function dessinerEtat() {
     const quand = new Date(p.date).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
     const erreurs = [...p.sources.filter((s) => s.erreur).map((s) => `${s.nom} : ${s.erreur}`), p.erreurIA && `IA : ${p.erreurIA}`].filter(Boolean);
     t = `Dernière recherche ${quand}, ${p.nouvelles} nouvelle${p.nouvelles > 1 ? 's' : ''}`;
+    const lues = p.sources.filter((s) => !s.erreur).map((s) => `${s.nom} : ${s.trouvees} lue${s.trouvees > 1 ? 's' : ''}`);
+    if (lues.length) t += ` (${lues.join(', ')})`;
     if (erreurs.length) t += `. ${erreurs.join('. ')}`;
     else if (d.enAttenteIA && d.iaPrete) t += `. ${d.enAttenteIA} à lire par l'IA`;
   }

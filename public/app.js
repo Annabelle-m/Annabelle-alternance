@@ -42,6 +42,19 @@ const vide = '<span aria-label="non précisé">–</span>';
 
 /* ---------- Mot de passe ---------- */
 
+/** Champ secret avec un œil pour voir ce qu'on tape. */
+const secret = (nom, titre, plus) => `<div class="champ secret"><label for="s-${nom}">${titre}</label><input type="password" id="s-${nom}" name="${nom}" spellcheck="false" autocapitalize="off" ${plus}><button type="button" data-oeil aria-label="Afficher" title="Afficher"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="barre" d="M4 4l16 16"/></svg></button></div>`;
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-oeil]');
+  if (!b) return;
+  const champ = b.previousElementSibling;
+  const montrer = champ.type === 'password';
+  champ.type = montrer ? 'text' : 'password';
+  b.title = montrer ? 'Masquer' : 'Afficher';
+  b.setAttribute('aria-label', b.title);
+});
+
 const porte = $('#porte');
 
 async function montrerPorte() {
@@ -55,8 +68,8 @@ async function montrerPorte() {
     ${s.aCreer ? '<p>Choisis le mot de passe qui protégera ton application.</p>' : ''}
     <input name="utilisateur" value="annonces" autocomplete="username" hidden>
     ${s.aCreer && s.code ? `<label class="champ"><span>Code d'installation</span><input name="code" value="${esc(code)}" autocomplete="off" required></label>` : ''}
-    <label class="champ"><span>Mot de passe${s.aCreer ? ', 10 caractères au moins' : ''}</span><input type="password" name="motDePasse" autocomplete="${s.aCreer ? 'new-password' : 'current-password'}" ${s.aCreer ? 'minlength="10"' : ''} maxlength="200" required></label>
-    ${s.aCreer ? '<label class="champ"><span>Le même, encore une fois</span><input type="password" name="encore" autocomplete="new-password" required></label>' : ''}
+    ${secret('motDePasse', `Mot de passe${s.aCreer ? ', 10 caractères au moins' : ''}`, `autocomplete="${s.aCreer ? 'new-password' : 'current-password'}" ${s.aCreer ? 'minlength="10"' : ''} maxlength="200" required`)}
+    ${s.aCreer ? secret('encore', 'Le même, encore une fois', 'autocomplete="new-password" required') : ''}
     <p class="erreur" role="alert"></p>
     <button class="fort">${s.aCreer ? 'Créer le mot de passe' : 'Se connecter'}</button>`;
   porte.hidden = false;
@@ -64,7 +77,7 @@ async function montrerPorte() {
   porte.onsubmit = async (e) => {
     e.preventDefault();
     const erreur = $('.erreur', porte);
-    const b = $('button', porte);
+    const b = $('.fort', porte);
     if (porte.encore && porte.encore.value !== porte.motDePasse.value) { erreur.textContent = 'Les deux mots de passe sont différents.'; return; }
     b.disabled = true;
     erreur.textContent = '';
@@ -639,7 +652,7 @@ async function dessinerPush() {
 
 function dessinerReglages() {
   const r = d.reglages;
-  const cle = (nom, titre) => `<label class="champ"><span>${titre}${r.cles[nom] ? ', enregistrée' : ''}</span><input type="password" name="cle.${nom}" autocomplete="off" placeholder="${r.cles[nom] ? 'Laisser vide pour la garder' : ''}"></label>`;
+  const cle = (nom, titre) => secret(`cle.${nom}`, `${titre}${r.cles[nom] ? ', enregistrée' : ''}`, `autocomplete="off" placeholder="${r.cles[nom] ? 'Laisser vide pour la garder' : ''}"`);
   $('#reglages').innerHTML = `<form>
     <fieldset><legend>Où chercher</legend>
       <label class="champ"><span>Mon adresse</span><input name="adresse" value="${esc(r.adresse)}" autocomplete="street-address"></label>
@@ -674,8 +687,8 @@ function dessinerReglages() {
   <fieldset><legend>Mot de passe</legend>
     <form id="mdp">
       <input name="utilisateur" value="annonces" autocomplete="username" hidden>
-      <div class="duo"><label class="champ"><span>Actuel</span><input type="password" name="actuel" autocomplete="current-password" required></label>
-      <label class="champ"><span>Nouveau, 10 caractères au moins</span><input type="password" name="nouveau" autocomplete="new-password" minlength="10" maxlength="200" required></label></div>
+      <div class="duo">${secret('actuel', 'Actuel', 'autocomplete="current-password" required')}
+      ${secret('nouveau', 'Nouveau, 10 caractères au moins', 'autocomplete="new-password" minlength="10" maxlength="200" required')}</div>
       <button>Changer</button> <button type="button" id="sortir">Se déconnecter</button>
     </form>
   </fieldset>`;

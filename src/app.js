@@ -102,7 +102,7 @@ async function changerReglages(c) {
     reglages.liens = c.liens.slice(0, 40).map((l) => ({ nom: court(l?.nom, 60), url: lienSur(l?.url) })).filter((l) => l.nom && l.url);
   }
   if (Array.isArray(c.liensRetires)) reglages.liensRetires = c.liensRetires.slice(0, 20).map((n) => court(n, 60));
-  for (const k of Object.keys(reglages.cles)) if (typeof c.cles?.[k] === 'string') reglages.cles[k] = c.cles[k].trim().slice(0, 500);
+  for (const k of Object.keys(reglages.cles)) if (typeof c.cles?.[k] === 'string') reglages.cles[k] = c.cles[k].replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '').slice(0, 500);
   await ecrireReglages(reglages);
   return reglagesVisibles(reglages);
 }

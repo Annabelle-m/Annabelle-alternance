@@ -133,8 +133,13 @@ fieldset { border: 0; border-top: 1px solid var(--trait); margin: 0 0 28px; padd
 legend { float: left; width: 100%; font: 650 20px/1.2 var(--titre); margin-bottom: 10px; padding: 0; }
 legend + * { clear: both; }
 .champ { display: block; margin-bottom: 14px; }
-.champ > span { display: block; font-size: 14px; color: var(--gris); margin-bottom: 4px; }
+.champ > span, .champ > label { display: block; font-size: 14px; color: var(--gris); margin-bottom: 4px; }
 .champ input, .champ select, .champ textarea { width: 100%; }
+.secret { display: grid; }
+.secret input { grid-area: 2 / 1; padding-right: 48px; }
+.secret button { grid-area: 2 / 1; justify-self: end; width: 44px; padding: 0; display: grid; place-items: center; background: none; border: 0; color: var(--gris); }
+.secret svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.secret input[type="text"] + button .barre { display: none; }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
 .favori { display: inline-block; border: 2px dashed var(--accent); border-radius: 10px; padding: 8px 16px; cursor: grab; text-decoration: none; font-weight: 600; }
 #push .aide { margin-top: 14px; }
@@ -168,7 +173,7 @@ details summary { cursor: pointer; margin-bottom: 12px; font-weight: 550; }
 #porte { width: min(400px, 100vw - 32px); margin: 24px 0; padding: 36px 32px 28px; background: var(--fond); border-radius: 24px; text-align: center; }
 #porte h1 { font-size: 30px; margin: 16px 0 18px; }
 #porte .champ { text-align: left; }
-#porte button { width: 100%; padding: 12px; }
+#porte .fort { width: 100%; padding: 12px; }
 #porte .erreur { min-height: 1.5em; margin: 0 0 10px; }
 
 @media (max-width: 1080px) {

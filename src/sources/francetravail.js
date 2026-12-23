@@ -6,7 +6,8 @@ const RECHERCHE = 'https://api.francetravail.io/partenaire/offresdemploi/v2/offr
 const PAGE = 150;
 const PAGES_MAX = 4;
 
-async function jeton({ francetravailId, francetravailSecret }) {
+async function jeton(cles, scope = 'api_offresdemploiv2 o2dsoffre') {
+  const { francetravailId, francetravailSecret } = cles;
   const r = await fetch(JETON, {
     method: 'POST',
     signal: AbortSignal.timeout(20000),
@@ -14,11 +15,12 @@ async function jeton({ francetravailId, francetravailSecret }) {
       grant_type: 'client_credentials',
       client_id: francetravailId,
       client_secret: francetravailSecret,
-      scope: 'api_offresdemploiv2 o2dsoffre',
+      scope,
     }),
   });
   const j = await r.json().catch(() => ({}));
   if (r.ok && j.access_token) return j.access_token;
+  if (j.error === 'invalid_scope' && scope.includes(' ')) return jeton(cles, 'api_offresdemploiv2');
   if (j.error === 'invalid_client') throw new Error('identifiant client ou clé secrète refusés');
   if (['invalid_scope', 'unauthorized_client', 'access_denied'].includes(j.error)) throw new Error("clés reconnues, mais l'API « Offres d'emploi » n'est pas activée sur ton application francetravail.io");
   throw new Error(`connexion refusée (${j.error ?? r.status})`);

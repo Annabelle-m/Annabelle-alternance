@@ -1,0 +1,25 @@
+{
+  "name": "annabelle-alternance",
+  "version": "3.0.0",
+  "description": "Tableau personnel des annonces de développeur autour de chez soi",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "postinstall": "node outils/copier-bibliotheques.js",
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "5.3.1",
+    "@fontsource-variable/gabarito": "5.3.1",
+    "leaflet": "1.9.4",
+    "pg": "8.23.1",
+    "web-push": "3.6.7"
+  },
+  "optionalDependencies": {
+    "@electric-sql/pglite": "0.6.4"
+  }
+}

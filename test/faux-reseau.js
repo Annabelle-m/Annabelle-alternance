@@ -1,0 +1,45 @@
+// Remplace le réseau par des réponses fictives au format des vraies API.
+const long = (s) => `${s} Nous développons des applications web pour nos clients de Nouvelle-Aquitaine. Vous rejoignez une équipe de huit personnes et participez à la conception, au développement, aux tests et à la mise en production de notre plateforme de gestion.`;
+const TEXTE_A = long('Alternance M1/M2. Stack : React, TypeScript, Node.js, PostgreSQL, Docker. Vous intégrerez des LLM. Contact : recrutement@atelier-exemple.fr.');
+export const ft = [
+  { id: '1A', intitule: 'Développeur full stack en alternance (H/F)', description: TEXTE_A, dateCreation: '2026-12-10T08:00:00Z', lieuTravail: { libelle: '33 - Bordeaux', latitude: 44.8378, longitude: -0.5792 }, entreprise: { nom: 'ATELIER EXEMPLE SAS' }, typeContrat: 'CDD', natureContrat: 'E2', experienceExige: 'D', origineOffre: { origine: '2', urlOrigine: 'https://candidat.francetravail.fr/offres/recherche/detail/1A', partenaires: [{ nom: 'HELLOWORK', url: 'https://www.hellowork.com/1' }] } },
+  { id: '1B', intitule: 'Développeur Java', description: long('Java, Spring Boot, Oracle, Angular. 3 ans d\'expérience.'), dateCreation: '2026-12-12T08:00:00Z', lieuTravail: { libelle: '33 - Mérignac', latitude: 44.8386, longitude: -0.6436 }, entreprise: { nom: 'Fictif Aéro' }, typeContrat: 'CDI', experienceExige: 'E', experienceLibelle: '3 ans' },
+  { id: '1C', intitule: 'Développeur commercial', description: long('Prospection.'), dateCreation: '2026-12-12T08:00:00Z', lieuTravail: { libelle: '33 - Pessac' }, typeContrat: 'CDI' },
+  { id: '1D', intitule: 'Ingénieur IA <img src=x onerror=alert(1)>', description: long('Python, FastAPI, RAG, LangChain, Azure.'), dateCreation: '2026-12-15T08:00:00Z', lieuTravail: { libelle: '33 - Pessac' }, entreprise: { nom: 'Labo Fictif' }, typeContrat: 'CDI' },
+];
+export const lba = [
+  { identifier: { id: 'x', partner_job_id: '77', partner_label: 'Hellowork' }, workplace: { name: 'Atelier Exemple', location: { address: '1 rue Fictive 33000 Bordeaux', geopoint: { type: 'Point', coordinates: [-0.58, 44.84] } } }, apply: { url: 'https://exemple.fr/77', phone: null }, contract: { duration: 24 }, offer: { title: 'Alternance - Développeur Full-Stack F/H', description: `<p>${TEXTE_A}</p>`, publication: { creation: '2026-12-11T08:00:00Z' }, status: 'Active' } },
+  { identifier: { id: 'y', partner_job_id: '78', partner_label: 'offres_emploi_lba' }, workplace: { name: 'Studio Test', location: { address: '2 rue Fictive 33120 Arcachon', geopoint: { type: 'Point', coordinates: [-1.167, 44.652] } } }, apply: { url: 'https://exemple.fr/78', phone: '05 00 00 00 00' }, contract: {}, offer: { title: 'Product builder IA', description: long('Next.js, Supabase, Claude, Cursor.'), publication: { creation: '2026-12-01T08:00:00Z' }, status: 'Active' } },
+];
+export const adzuna = [{ id: 9, title: 'Développeur Java', company: { display_name: 'Fictif Aéro' }, location: { display_name: 'Mérignac, Gironde' }, latitude: 44.84, longitude: -0.64, description: 'Java, Spring...', created: '2026-12-13T08:00:00Z', redirect_url: 'https://www.adzuna.fr/9', contract_type: 'permanent' }];
+
+export const appels = [];
+export const reponseGemini = { valeur: null };
+const rep = (corps, status = 200) => new Response(status === 204 ? null : JSON.stringify(corps), { status });
+
+globalThis.fetch = async (u, o = {}) => {
+  const url = new URL(u);
+  appels.push({ url, options: o });
+  switch (url.host) {
+    case 'entreprise.francetravail.fr': return rep({ access_token: 'jeton' });
+    case 'api.francetravail.io': return rep({ resultats: url.searchParams.get('motsCles') === 'développeur' ? ft : ft.slice(0, 1) }, 206);
+    case 'api.apprentissage.beta.gouv.fr': return rep({ jobs: lba, recruiters: [], warnings: [] });
+    case 'api.adzuna.com': return rep({ results: adzuna });
+    case 'data.geopf.fr': {
+      const q = url.searchParams.get('q');
+      if (/introuvable/.test(q)) return rep({ features: [] });
+      const [lon, lat] = /pessac/i.test(q) ? [-0.63, 44.806] : [-0.6775, 44.8722];
+      return rep({ features: [{ geometry: { coordinates: [lon, lat] }, properties: { label: q, score: 0.9, citycode: '33318', city: 'Ville', postcode: '33000' } }] });
+    }
+    case 'recherche-entreprises.api.gouv.fr':
+      return rep({ results: /Labo Fictif/.test(url.searchParams.get('q')) ? [{ nom_complet: 'LABO FICTIF', nom_raison_sociale: 'LABO FICTIF', siege: { adresse: '3 RUE FICTIVE 33600 PESSAC', libelle_commune: 'PESSAC', latitude: '44.80', longitude: '-0.62' }, matching_etablissements: [] }] : [] });
+    case 'generativelanguage.googleapis.com': {
+      const consigne = JSON.parse(o.body).contents[0].parts[0].text;
+      const valeur = reponseGemini.valeur?.(consigne);
+      if (valeur instanceof Response) return valeur;
+      return rep({ candidates: [{ content: { parts: [{ text: JSON.stringify(valeur ?? []) }] } }] });
+    }
+    case 'push.exemple': return new Response(null, { status: url.pathname === '/parti' ? 410 : 201 });
+    default: throw new Error(`Appel réseau inattendu : ${url.host}`);
+  }
+};

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm install --omit=optional",
+  "buildCommand": "",
+  "outputDirectory": "public",
+  "regions": ["fra1"],
+  "functions": { "api/index.js": { "maxDuration": 300 } },
+  "rewrites": [{ "source": "/api/:chemin*", "destination": "/api/index?chemin=:chemin*" }],
+  "headers": [{
+    "source": "/(.*)",
+    "headers": [
+      { "key": "Content-Security-Policy", "value": "default-src 'self'; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" },
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+      { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+    ]
+  }],
+  "crons": [
+    { "path": "/api/cron", "schedule": "0 5 * * *" },
+    { "path": "/api/cron", "schedule": "0 10 * * *" },
+    { "path": "/api/cron", "schedule": "0 15 * * *" },
+    { "path": "/api/cron", "schedule": "0 20 * * *" }
+  ]
+}

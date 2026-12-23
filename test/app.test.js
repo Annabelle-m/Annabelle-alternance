@@ -1,0 +1,212 @@
+import assert from 'node:assert/strict';
+import { createECDH, randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
+import { beforeEach, test } from 'node:test';
+
+process.env.DOSSIER_DONNEES = 'memory://';
+process.env.PAUSE_IA_MS = '0';
+process.env.CODE_INSTALLATION = 'code-test';
+process.env.CRON_SECRET = 'cron-test';
+const vraiFetch = globalThis.fetch;
+const { appels, reponseGemini } = await import('./faux-reseau.js');
+const { Carnet, lireReglages, ecrireReglages, lireValeur, requete } = await import('../src/base.js');
+const { traiter } = await import('../src/app.js');
+const { abonner, composer, envoyer } = await import('../src/notifications.js');
+const { ajouter, collecter, tester } = await import('../src/collecte.js');
+const { trouverContact, trouverContrat, trouverExperience, trouverStack, rangerStack, semblePertinent } = await import('../src/extraction.js');
+const { distanceKm } = await import('../src/geo.js');
+
+const CLES = { francetravailId: 'a', francetravailSecret: 'b', labonnealternance: 'c', adzunaId: 'd', adzunaCle: 'e', gemini: '' };
+const cles = async (c) => ecrireReglages({ ...await lireReglages(), cles: { ...CLES, ...c } });
+const toutes = async () => (await Carnet.charger()).offres;
+const offre = async (re) => (await toutes()).find((o) => re.test(o.titre));
+const changer = async (re, champs) => {
+  const c = await Carnet.charger();
+  Object.assign(c.offres.find((o) => re.test(o.titre)), champs);
+  await c.enregistrer();
+};
+
+beforeEach(async () => {
+  await requete('delete from offres');
+  await requete('delete from valeurs');
+  await cles();
+  reponseGemini.valeur = null;
+  appels.length = 0;
+});
+
+test('regroupe la même offre publiée sur plusieurs sites', async () => {
+  await collecter();
+  assert.equal((await toutes()).length, 4);
+  const o = await offre(/full/i);
+  assert.deepEqual(o.publications.map((p) => p.site), ['France Travail', 'HelloWork', 'HelloWork']);
+  assert.ok(o.publications.every((p) => p.texte.length > 100));
+  assert.equal(o.contrat, 'Alternance');
+  assert.equal(o.adresse, '1 rue Fictive 33000 Bordeaux');
+  assert.match(o.contact, /recrutement@atelier-exemple\.fr/);
+  assert.deepEqual((await offre(/Java/)).publications.map((p) => p.site), ['France Travail', 'Adzuna']);
+  assert.equal(await offre(/commercial/), undefined);
+  assert.equal((await offre(/Ingénieur IA/)).adresse, '3 RUE FICTIVE 33600 PESSAC');
+});
+
+test('une annonce supprimée ne revient pas, même republiée ailleurs', async () => {
+  await cles({ labonnealternance: '' });
+  await collecter();
+  await changer(/full/i, { statut: 'supprimee' });
+  await cles();
+  await collecter();
+  assert.equal((await toutes()).filter((o) => /full/i.test(o.titre)).length, 1);
+  assert.equal((await offre(/full/i)).statut, 'supprimee');
+});
+
+test('un second passage ne change rien', async () => {
+  await collecter();
+  const avant = await toutes();
+  await collecter();
+  assert.deepEqual(await toutes(), avant);
+});
+
+test('un geste fait pendant une recherche est conservé', async () => {
+  await cles({ gemini: 'k' });
+  let fait;
+  reponseGemini.valeur = (c) => {
+    fait ??= changer(/Ingénieur IA/, { statut: 'supprimee', lu: true });
+    return [...c.matchAll(/=== ANNONCE (\d+) ===\nTitre : (.*)/g)].map(([, n, titre]) => ({ numero: Number(n), pertinent: true, titre, entreprise: '', ville: '', contrat: 'CDI', front: [], back: ['Python'], outils: [], experience: '', contact: '' }));
+  };
+  await collecter();
+  await fait;
+  const o = await offre(/Ingénieur IA/);
+  assert.deepEqual([o.statut, o.lu], ['supprimee', true]);
+});
+
+test('un seul passage à la fois', async () => {
+  const r = await Promise.all([collecter(), collecter()]);
+  assert.deepEqual(r.sort(), [false, true]);
+  assert.equal((await toutes()).length, 4);
+});
+
+test("l'IA écarte le hors sujet, complète, et n'invente pas de contact", async () => {
+  await cles({ gemini: 'k' });
+  reponseGemini.valeur = (c) => [...c.matchAll(/=== ANNONCE (\d+) ===\nTitre : (.*)/g)].map(([, n, titre]) => ({
+    numero: Number(n), pertinent: !/Java/.test(titre), titre, entreprise: '', ville: '', contrat: 'Inconnu', front: ['ReactJS'], back: ['Node'], outils: [], experience: '', contact: 'invente@faux.fr',
+  }));
+  await collecter();
+  assert.equal((await offre(/Java/)).statut, 'ecartee');
+  const o = await offre(/Ingénieur IA/);
+  assert.deepEqual([o.front, o.back, o.contact, o.ia], [['React'], ['Node.js'], '', true]);
+});
+
+test("l'IA tranche les doublons douteux", async () => {
+  for (const meme of [true, false]) {
+    await requete('delete from offres');
+    await cles({ gemini: 'k', francetravailId: '', labonnealternance: '', adzunaId: '' });
+    reponseGemini.valeur = (c) => (c.includes('=== PAIRE') ? [{ numero: 0, meme_offre: meme }] : []);
+    const corps = { entreprise: 'Fictive', lieu: 'Pessac', contrat: 'CDI', texte: '' };
+    await ajouter({ ...corps, titre: 'Développeur web PHP Symfony', site: 'Indeed', url: 'https://a.fr/1' });
+    await ajouter({ ...corps, titre: 'Développeur PHP Symfony', site: 'LinkedIn', url: 'https://b.fr/1' });
+    assert.equal((await toutes()).length, 2);
+    await collecter();
+    const reste = await toutes();
+    assert.equal(reste.length, meme ? 1 : 2);
+    assert.ok(reste.every((o) => !o.doutes.length));
+  }
+});
+
+test('quota IA dépassé : les annonces restent et attendent le prochain passage', async () => {
+  await cles({ gemini: 'k' });
+  reponseGemini.valeur = () => new Response(JSON.stringify({ error: { message: 'quota', details: [{ retryDelay: '3600s' }] } }), { status: 429 });
+  await collecter();
+  assert.equal((await toutes()).length, 4);
+  assert.match((await lireValeur('passage')).erreurIA, /quota/);
+});
+
+test('deux postes différents de la même société gardent chacun leur ligne', async () => {
+  const c = { entreprise: 'Fictive', lieu: 'Pessac', texte: '' };
+  await ajouter({ ...c, titre: 'Développeur Java', contrat: 'CDI', url: 'https://a.fr/1' });
+  await ajouter({ ...c, titre: 'Data scientist', contrat: 'CDI', url: 'https://a.fr/2' });
+  await ajouter({ ...c, titre: 'Développeur Java', contrat: 'Stage', url: 'https://a.fr/3' });
+  assert.equal((await toutes()).length, 3);
+});
+
+test('rien ne sort sans mot de passe', async (t) => {
+  const serveur = createServer(traiter);
+  await new Promise((ok) => serveur.listen(0, '127.0.0.1', ok));
+  t.after(() => serveur.close());
+  const racine = `http://127.0.0.1:${serveur.address().port}`;
+  const appel = (chemin, methode = 'GET', corps, entetes = {}) => vraiFetch(`${racine}/api/${chemin}`, { method: methode, body: corps && JSON.stringify(corps), headers: { origin: racine, ...entetes } });
+  const statut = async (...a) => (await appel(...a)).status;
+
+  for (const [chemin, methode] of [['etat'], ['export.csv'], ['collecte'], ['collecte', 'POST'], ['reglages', 'POST'], ['offres', 'POST'], ['motdepasse', 'POST'], ['index?chemin=etat'], ['cron']]) {
+    assert.equal(await statut(chemin, methode, methode && {}), 401, chemin);
+  }
+  assert.equal(await statut('cron', 'GET', undefined, { authorization: 'Bearer cron-test' }), 200);
+
+  // Création : code obligatoire, une seule fois.
+  assert.equal(await statut('session', 'PUT', { code: 'faux', motDePasse: 'un-mot-de-passe' }), 403);
+  assert.equal(await statut('session', 'PUT', { code: 'code-test', motDePasse: 'court' }), 400);
+  const cree = await appel('session', 'PUT', { code: 'code-test', motDePasse: 'un-mot-de-passe' });
+  assert.equal(cree.status, 200);
+  assert.match(cree.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/);
+  assert.equal(await statut('session', 'PUT', { code: 'code-test', motDePasse: 'autre-mot-de-passe' }), 409);
+
+  const cookie = cree.headers.get('set-cookie').split(';')[0];
+  const etat = await (await appel('etat', 'GET', undefined, { cookie })).json();
+  assert.equal(etat.reglages.cles.francetravailSecret, true);
+  assert.equal(await statut('reglages', 'POST', {}, { cookie, origin: 'https://autre.fr' }), 403);
+
+  // Changer le mot de passe ferme les autres sessions.
+  assert.equal(await statut('motdepasse', 'POST', { actuel: 'faux', nouveau: 'nouveau-mot-de-passe' }, { cookie }), 400);
+  const change = await appel('motdepasse', 'POST', { actuel: 'un-mot-de-passe', nouveau: 'nouveau-mot-de-passe' }, { cookie });
+  assert.equal(change.status, 200);
+  assert.equal(await statut('etat', 'GET', undefined, { cookie }), 401);
+  const cookie2 = change.headers.get('set-cookie').split(';')[0];
+  await appel('session', 'DELETE', undefined, { cookie: cookie2 });
+  assert.equal(await statut('etat', 'GET', undefined, { cookie: cookie2 }), 401);
+
+  // Essais répétés : bloqués, même avec le bon mot de passe.
+  const essais = [];
+  for (let i = 0; i < 9; i++) essais.push(await statut('session', 'POST', { motDePasse: 'mauvais-essai' }));
+  assert.deepEqual([essais[0], essais.at(-1)], [401, 429]);
+  assert.equal(await statut('session', 'POST', { motDePasse: 'nouveau-mot-de-passe' }), 429);
+});
+
+test('une seule notification par passage, et aucune au suivant', async () => {
+  await requete('delete from abonnements');
+  const appareil = createECDH('prime256v1');
+  await abonner({ endpoint: 'https://push.exemple/1', keys: { p256dh: appareil.generateKeys('base64url'), auth: randomBytes(16).toString('base64url') } });
+  assert.equal(await abonner({ endpoint: 'http://push.exemple/2', keys: {} }), false);
+  const envois = () => appels.filter((a) => a.url.host === 'push.exemple').length;
+  await collecter();
+  assert.equal(envois(), 1);
+  await collecter();
+  assert.equal(envois(), 1);
+  assert.ok((await toutes()).every((o) => !o.aAnnoncer));
+  // Appareil disparu : l'abonnement est oublié.
+  await requete("update abonnements set adresse = 'https://push.exemple/parti'");
+  assert.equal(await envoyer({ titre: 't' }), 0);
+  assert.equal((await requete('select 1 from abonnements')).length, 0);
+});
+
+test('texte des notifications', () => {
+  const o = (titre) => ({ id: titre, titre, entreprise: 'Fictive', ville: 'Pessac' });
+  assert.deepEqual(composer([o('A')], 5), { titre: 'Nouvelle annonce', texte: 'A, Fictive\nPessac', offre: 'A', nonLues: 5 });
+  assert.deepEqual(composer(['A', 'B', 'C', 'D'].map(o), 9), { titre: '4 nouvelles annonces', texte: 'A, Fictive\nB, Fictive\nC, Fictive\net 1 de plus', nonLues: 9 });
+});
+
+test('le test des connexions dit ce qui répond', async () => {
+  await cles({ adzunaId: '' });
+  const etats = Object.fromEntries((await tester()).map((x) => [x.nom, x.etat]));
+  assert.deepEqual(etats, { 'France Travail': 'ok', 'La bonne alternance': 'ok', Adzuna: 'absent', 'Gemini (IA)': 'absent', 'Adresses et distances': 'ok', 'Annuaire des entreprises': 'ok' });
+});
+
+test('lecture par règles', () => {
+  assert.deepEqual(trouverStack('JavaScript, Vue.js, C#, .NET et vue mer').back, ['C#', '.NET']);
+  assert.ok(!trouverStack('JavaScript').back.includes('Java'));
+  assert.deepEqual(rangerStack({ outils: ['reactjs', 'Truc'] }), { front: ['React'], back: [], outils: ['Truc'] });
+  assert.equal(trouverContrat('Développeur', 'Poste en CDI', ''), 'CDI');
+  assert.equal(trouverContrat('Alternant développeur', 'CDI possible', 'CDD'), 'Alternance');
+  assert.equal(trouverExperience("2 à 5 ans d'expérience"), '2 à 5 ans');
+  assert.equal(trouverContact('Écrire à rh@exemple.fr ou 05 00 00 00 00.'), 'rh@exemple.fr · 05 00 00 00 00');
+  for (const t of ['Développeur Full Stack', 'Ingénieur IA', 'Product Builder', 'Développeuse web']) assert.ok(semblePertinent(t), t);
+  for (const t of ['Business Developer', 'Développeur commercial', 'Développeur foncier', 'Boulanger']) assert.ok(!semblePertinent(t), t);
+  assert.ok(Math.abs(distanceKm({ lat: 44.8378, lon: -0.5792 }, { lat: 48.8566, lon: 2.3522 }) - 499) < 5);
+});

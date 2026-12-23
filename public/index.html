@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Annabelle Alternance</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#2b1259">
+  <meta name="apple-mobile-web-app-title" content="Alternance">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="icon" href="icones/favicon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="ferme">
+  <form id="porte" hidden></form>
+
+  <header>
+    <a class="marque" href="/"><img src="logo.svg" alt="" width="36" height="36"><span>Annabelle Alternance</span></a>
+    <nav aria-label="Vues">
+      <button data-vue="tableau" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"/></svg><span>Annonces</span><b class="pastille" hidden></b></button>
+      <button data-vue="carte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0zM15 5.764v15M9 3.236v15"/></svg><span>Carte</span></button>
+      <button data-vue="favoris"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span>Favoris</span><b class="pastille" hidden></b></button>
+      <button data-vue="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16M18 17V9M13 17V5M8 17v-3"/></svg><span>Stats</span></button>
+      <button data-vue="reglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 17H5M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg><span>Réglages</span></button>
+    </nav>
+    <div class="titre">
+      <h1 id="compte"></h1>
+      <p id="etat" role="status"></p>
+    </div>
+    <div class="boutons">
+      <button id="ajouter">Ajouter une annonce</button>
+      <button id="chercher" class="fort">Chercher maintenant</button>
+    </div>
+  </header>
+
+  <form id="filtres" aria-label="Filtres">
+    <input type="search" name="texte" placeholder="Société, poste, ville…" aria-label="Rechercher">
+    <button type="button" id="plus" aria-expanded="false">Filtres</button>
+    <select name="contrat" aria-label="Contrat"></select>
+    <select name="stack" aria-label="Stack"></select>
+    <select name="site" aria-label="Site"></select>
+    <select name="experience" aria-label="Expérience">
+      <option value="">Toute expérience</option>
+      <option value="debutant">Débutant ou non précisé</option>
+      <option value="exigee">Expérience demandée</option>
+    </select>
+    <select name="lecture" aria-label="Lecture">
+      <option value="">Lues et non lues</option>
+      <option value="non">Non lues</option>
+      <option value="oui">Lues</option>
+    </select>
+    <label class="km">Moins de <input type="number" name="km" min="1" max="999" step="1"> km</label>
+    <label class="case"><input type="checkbox" name="contact"> Avec contact</label>
+    <select name="statut" aria-label="Annonces affichées">
+      <option value="active">En cours</option>
+      <option value="supprimee">Supprimées</option>
+      <option value="ecartee">Écartées par l'IA</option>
+    </select>
+    <select id="tri" aria-label="Trier par">
+      <option value="km:1">Les plus proches</option>
+      <option value="publieeLe:-1">Les plus récentes</option>
+      <option value="lu:1">Non lues d'abord</option>
+      <option value="entreprise:1">Société, A à Z</option>
+      <option value="titre:1">Poste, A à Z</option>
+    </select>
+    <button type="reset">Effacer les filtres</button>
+  </form>
+
+  <main>
+    <section id="tableau"></section>
+    <section id="carte" hidden><div id="fond"></div><p id="sans-lieu"></p></section>
+    <section id="favoris" hidden></section>
+    <section id="stats" hidden></section>
+    <section id="reglages" hidden></section>
+  </main>
+
+  <dialog id="fiche" aria-label="Annonce"></dialog>
+  <dialog id="saisie" aria-label="Ajouter une annonce"></dialog>
+  <div id="message" role="status" hidden></div>
+
+  <script defer src="vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

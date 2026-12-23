@@ -1,0 +1,789 @@
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const nf = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+const PAR_PAGE = 150;
+
+let d = { offres: [], reglages: { cles: {} }, sources: [], collecte: {} };
+let vue = 'tableau';
+let limite = PAR_PAGE;
+let suivi = 0;
+let tri = { champ: 'km', sens: 1 };
+try { tri = JSON.parse(localStorage.tri) ?? tri; } catch { /* premier passage */ }
+
+async function api(chemin, methode = 'GET', corps) {
+  let r;
+  try {
+    r = await fetch(`/api/${chemin}`, { method: methode, headers: corps ? { 'Content-Type': 'application/json' } : {}, body: corps && JSON.stringify(corps) });
+  } catch {
+    throw new Error(location.hostname === 'localhost' ? "L'application est arrêtée. Relance « npm start » dans le terminal." : 'Pas de connexion internet.');
+  }
+  const j = await r.json().catch(() => ({ erreur: 'Le serveur ne répond pas. Réessaie dans un instant.' }));
+  if (r.status === 401 && chemin !== 'session') montrerPorte();
+  if (!r.ok) throw new Error(j.erreur);
+  return j;
+}
+
+let minuterie;
+function dire(texte, action, faire) {
+  const m = $('#message');
+  m.innerHTML = `<span>${esc(texte)}</span>${action ? `<button>${esc(action)}</button>` : ''}`;
+  if (action) $('button', m).onclick = () => { m.hidden = true; faire(); };
+  m.hidden = false;
+  clearTimeout(minuterie);
+  minuterie = setTimeout(() => { m.hidden = true; }, action ? 9000 : 5000);
+}
+const essayer = (f) => async (...a) => { try { return await f(...a); } catch (e) { dire(e.message); } };
+
+const sites = (o) => [...new Set(o.publications.map((p) => p.site))];
+const debutant = (o) => !o.experience || /d[ée]butant/i.test(o.experience);
+const jour = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: '2-digit' }) : '');
+const vide = '<span aria-label="non précisé">–</span>';
+
+/* ---------- Mot de passe ---------- */
+
+const porte = $('#porte');
+
+async function montrerPorte() {
+  for (const x of $$('dialog[open]')) x.close();
+  document.body.classList.add('ferme');
+  let s;
+  try { s = await api('session'); } catch (e) { s = { aCreer: false }; dire(e.message); }
+  if (s.connecte) return entrer();
+  const code = /^#code=([\w-]+)$/.exec(location.hash)?.[1] ?? '';
+  porte.innerHTML = `<img src="logo.svg" alt="" width="88" height="88"><h1>Annabelle Alternance</h1>
+    ${s.aCreer ? '<p>Choisis le mot de passe qui protégera ton application.</p>' : ''}
+    <input name="utilisateur" value="annonces" autocomplete="username" hidden>
+    ${s.aCreer && s.code ? `<label class="champ"><span>Code d'installation</span><input name="code" value="${esc(code)}" autocomplete="off" required></label>` : ''}
+    <label class="champ"><span>Mot de passe${s.aCreer ? ', 10 caractères au moins' : ''}</span><input type="password" name="motDePasse" autocomplete="${s.aCreer ? 'new-password' : 'current-password'}" ${s.aCreer ? 'minlength="10"' : ''} maxlength="200" required></label>
+    ${s.aCreer ? '<label class="champ"><span>Le même, encore une fois</span><input type="password" name="encore" autocomplete="new-password" required></label>' : ''}
+    <p class="erreur" role="alert"></p>
+    <button class="fort">${s.aCreer ? 'Créer le mot de passe' : 'Se connecter'}</button>`;
+  porte.hidden = false;
+  porte.motDePasse.focus();
+  porte.onsubmit = async (e) => {
+    e.preventDefault();
+    const erreur = $('.erreur', porte);
+    const b = $('button', porte);
+    if (porte.encore && porte.encore.value !== porte.motDePasse.value) { erreur.textContent = 'Les deux mots de passe sont différents.'; return; }
+    b.disabled = true;
+    erreur.textContent = '';
+    try {
+      await api('session', s.aCreer ? 'PUT' : 'POST', { motDePasse: porte.motDePasse.value, code: porte.code?.value.trim() });
+      if (code) history.replaceState(null, '', '/');
+      await entrer();
+    } catch (x) {
+      erreur.textContent = x.message;
+    } finally {
+      b.disabled = false;
+    }
+  };
+}
+
+async function entrer() {
+  await charger();
+  porte.hidden = true;
+  porte.innerHTML = '';
+  document.body.classList.remove('ferme');
+  aller(vue);
+  lireAdresse();
+  suivre();
+  preparerPush();
+}
+
+/* ---------- Données ---------- */
+
+async function charger() {
+  d = await api('etat');
+  remplirFiltres();
+  dessiner();
+}
+
+function remplacer(o) {
+  const i = d.offres.findIndex((x) => x.id === o.id);
+  if (i < 0) d.offres.push(o); else d.offres[i] = o;
+}
+
+const modifier = essayer(async (id, corps) => {
+  const o = await api(`offres/${id}`, 'PATCH', corps);
+  remplacer(o);
+  dessiner();
+  return o;
+});
+
+async function supprimer(id) {
+  const o = await modifier(id, { statut: 'supprimee' });
+  if (o) dire('Annonce supprimée. Elle ne reviendra pas.', 'Annuler', () => modifier(id, { statut: 'active' }));
+}
+
+/* ---------- Filtres et tri ---------- */
+
+const f = $('#filtres');
+
+function options(select, titre, valeurs) {
+  const garde = select.value;
+  select.innerHTML = `<option value="">${titre}</option>${valeurs.map((v) => `<option>${esc(v)}</option>`).join('')}`;
+  select.value = valeurs.includes(garde) ? garde : '';
+}
+
+function remplirFiltres() {
+  const uniques = (lire) => [...new Set(d.offres.filter((o) => o.statut === 'active').flatMap(lire))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
+  options(f.contrat, 'Tous les contrats', ['Alternance', 'Stage', 'CDI', 'CDD', 'Autre']);
+  options(f.stack, 'Toutes les stacks', uniques((o) => [...o.front, ...o.back, ...o.outils]));
+  options(f.site, 'Tous les sites', uniques(sites));
+}
+
+const plat = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function filtrees() {
+  const mots = plat(f.texte.value).split(/\s+/).filter(Boolean);
+  return d.offres.filter((o) => {
+    if (o.statut !== f.statut.value) return false;
+    if (f.contrat.value && o.contrat !== f.contrat.value) return false;
+    if (f.stack.value && ![...o.front, ...o.back, ...o.outils].includes(f.stack.value)) return false;
+    if (f.site.value && !sites(o).includes(f.site.value)) return false;
+    if (f.experience.value && (f.experience.value === 'debutant') !== debutant(o)) return false;
+    if (f.lecture.value && (f.lecture.value === 'oui') !== o.lu) return false;
+    if (f.km.value && (o.km === null || o.km > Number(f.km.value))) return false;
+    if (f.contact.checked && !o.contact) return false;
+    if (!mots.length) return true;
+    const foin = plat([o.titre, o.entreprise, o.adresse, o.ville, o.note, o.contact, ...o.front, ...o.back, ...o.outils].join(' '));
+    return mots.every((m) => foin.includes(m));
+  });
+}
+
+const VALEUR = { lu: (o) => Number(o.lu), entreprise: (o) => o.entreprise, titre: (o) => o.titre, contrat: (o) => o.contrat, experience: (o) => o.experience, km: (o) => o.km, publieeLe: (o) => o.publieeLe };
+
+function triees(liste) {
+  const lire = VALEUR[tri.champ] ?? VALEUR.km;
+  return liste.sort((a, b) => {
+    const x = lire(a);
+    const y = lire(b);
+    const manqueX = x === null || x === '';
+    const manqueY = y === null || y === '';
+    if (manqueX || manqueY) return manqueX - manqueY; // les valeurs absentes restent en bas
+    return tri.sens * (typeof x === 'string' ? x.localeCompare(y, 'fr') : x - y) || b.publieeLe.localeCompare(a.publieeLe);
+  });
+}
+
+/* ---------- Affichage ---------- */
+
+function dessiner() {
+  const liste = triees(filtrees());
+  const nonLues = liste.filter((o) => !o.lu).length;
+  $('#compte').textContent = TITRES[vue] ?? `${pluriel(liste.length, 'annonce')}, ${pluriel(nonLues, 'non lue', 'non lues')}`;
+  $('#filtres').hidden = Boolean(TITRES[vue]);
+  dessinerPastilles();
+  const actifs = ['contrat', 'stack', 'site', 'experience', 'lecture', 'km'].filter((n) => f[n].value).length + f.contact.checked + (f.statut.value !== 'active');
+  $('#plus').textContent = actifs ? `Filtres (${actifs})` : 'Filtres';
+  dessinerEtat();
+  if (vue === 'tableau') dessinerTableau(liste);
+  if (vue === 'carte') dessinerCarte(liste);
+  if (vue === 'stats') dessinerStats(liste);
+  if (vue === 'favoris') dessinerFavoris();
+}
+
+const TITRES = { favoris: 'Mes sites favoris', reglages: 'Réglages' };
+const pluriel = (n, un, plusieurs = `${un}s`) => `${nf.format(n)} ${n > 1 ? plusieurs : un}`;
+
+function dessinerPastilles() {
+  const nonLues = d.offres.filter((o) => o.statut === 'active' && !o.lu);
+  const suivis = new Set(liensFavoris().map((l) => l.nom));
+  const nombres = { tableau: nonLues.length, favoris: nonLues.filter((o) => sites(o).some((s) => suivis.has(s))).length };
+  for (const [v, n] of Object.entries(nombres)) {
+    const p = $(`[data-vue=${v}] .pastille`);
+    p.hidden = !n;
+    p.textContent = n > 99 ? '99+' : n;
+    p.setAttribute('aria-label', pluriel(n, 'non lue', 'non lues'));
+  }
+  if (nombres.tableau) navigator.setAppBadge?.(nombres.tableau).catch(() => {}); else navigator.clearAppBadge?.().catch(() => {});
+}
+
+function dessinerEtat() {
+  const b = $('#chercher');
+  b.disabled = Boolean(d.collecte.enCours);
+  let t = '';
+  if (d.collecte.enCours) t = `${d.collecte.etape}…`;
+  else if (d.passage) {
+    const p = d.passage;
+    const quand = new Date(p.date).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+    const erreurs = [...p.sources.filter((s) => s.erreur).map((s) => `${s.nom} : ${s.erreur}`), p.erreurIA && `IA : ${p.erreurIA}`].filter(Boolean);
+    t = `Dernière recherche ${quand}, ${p.nouvelles} nouvelle${p.nouvelles > 1 ? 's' : ''}`;
+    if (erreurs.length) t += `. ${erreurs.join('. ')}`;
+    else if (d.enAttenteIA && d.iaPrete) t += `. ${d.enAttenteIA} à lire par l'IA`;
+  }
+  $('#etat').textContent = t;
+}
+
+const COLONNES = [
+  ['lu', '<span aria-label="Lecture">Lu</span>'], ['entreprise', 'Société et adresse'], ['titre', 'Poste'], ['contrat', 'Contrat'],
+  [null, 'Frontend'], [null, 'Backend'], [null, 'Autres outils'], ['experience', 'Expérience'], [null, 'Contact'], [null, 'Publiée sur'],
+  ['publieeLe', 'Date'], ['km', 'Distance'], [null, ''],
+];
+
+// Sur téléphone, chaque ligne devient une fiche : le nom de la colonne passe devant la valeur.
+const puces = (nom, liste) => `<td data-nom="${nom}" class="pile${liste.length ? '' : ' rien'}">${liste.map((x) => `<span class="puce">${esc(x)}</span>`).join('') || vide}</td>`;
+const cellule = (nom, valeur, classe = '') => `<td data-nom="${nom}" class="${classe}${valeur ? '' : ' rien'}">${esc(valeur) || vide}</td>`;
+
+function dessinerTableau(liste) {
+  $('#tri').value = `${tri.champ}:${tri.sens}`;
+  const zone = $('#tableau');
+  if (!liste.length) {
+    const aucune = !d.offres.length;
+    const prete = d.sources.some((s) => s.prete);
+    zone.innerHTML = aucune && !prete
+      ? `<div class="vide"><h2>Il manque une source d'annonces</h2><p>Pour remplir le tableau, crée un accès gratuit à France Travail ou à La bonne alternance et colle la clé dans les réglages.</p><button class="fort" data-aller="reglages">Ouvrir les réglages</button></div>`
+      : aucune
+        ? `<div class="vide"><h2>${d.collecte.enCours ? 'Recherche en cours' : 'Aucune annonce pour le moment'}</h2><p>${d.collecte.enCours ? 'Les premières annonces arrivent dans quelques instants.' : 'Lance une recherche, ou élargis le rayon et les mots-clés dans les réglages.'}</p></div>`
+        : `<div class="vide"><h2>Aucune annonce avec ces filtres</h2><p>Retire un filtre pour en voir plus.</p><button data-effacer>Effacer les filtres</button></div>`;
+    return;
+  }
+  const tete = COLONNES.map(([c, nom]) => {
+    const actif = c && tri.champ === c;
+    return `<th scope="col"${actif ? ` aria-sort="${tri.sens > 0 ? 'ascending' : 'descending'}"` : ''}>${c ? `<button data-tri="${c}">${nom}${actif ? (tri.sens > 0 ? ' ↑' : ' ↓') : ''}</button>` : nom}</th>`;
+  }).join('');
+  const lignes = liste.slice(0, limite).map((o) => `
+    <tr data-id="${o.id}" class="${o.lu ? '' : 'nonlue'}">
+      <td class="point"><button data-lu aria-label="${o.lu ? 'Marquer comme non lue' : 'Marquer comme lue'}" title="${o.lu ? 'Marquer comme non lue' : 'Marquer comme lue'}"></button></td>
+      <td class="societe"><span>${esc(o.entreprise) || 'Société non précisée'}</span><small>${esc(o.adresse || o.ville)}</small></td>
+      <td class="poste"><button class="lien" data-ouvrir>${esc(o.titre)}</button></td>
+      <td class="contrat${o.contrat ? '' : ' rien'}">${o.contrat ? `<span class="etiquette" data-contrat="${esc(o.contrat)}">${esc(o.contrat)}</span>` : vide}</td>
+      ${puces('Frontend', o.front)}
+      ${puces('Backend', o.back)}
+      ${puces('Outils', o.outils)}
+      ${cellule('Expérience', o.experience, '')}
+      ${cellule('Contact', o.contact, 'contact')}
+      ${cellule('Publiée sur', sites(o).join(', '))}
+      ${cellule('Date', jour(o.publieeLe), 'nb')}
+      ${cellule('Distance', o.km === null ? '' : `${nf.format(o.km)} km`, 'nb')}
+      <td class="geste">${o.statut === 'active' ? `<button data-supprimer title="Supprimer" aria-label="Supprimer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Supprimer</span></button>` : '<button data-remettre>Remettre</button>'}</td>
+    </tr>`).join('');
+  zone.innerHTML = `<table><thead><tr>${tete}</tr></thead><tbody>${lignes}</tbody></table>${liste.length > limite ? `<div class="suite"><button data-suite>Afficher ${Math.min(PAR_PAGE, liste.length - limite)} annonces de plus</button></div>` : ''}`;
+}
+
+let carte;
+let calque;
+let cadre = '';
+function dessinerCarte(liste) {
+  const { lat, lon, libelle } = d.reglages.centre;
+  if (!carte) {
+    carte = L.map('fond');
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(carte);
+    calque = L.layerGroup().addTo(carte);
+  }
+  carte.invalidateSize();
+  calque.clearLayers();
+  // Les annonces situées au même point (souvent le centre d'une ville) partagent un seul repère.
+  const lieux = new Map();
+  for (const o of liste) {
+    if (o.km === null) continue;
+    const k = `${o.lat.toFixed(3)},${o.lon.toFixed(3)}`;
+    lieux.set(k, [...(lieux.get(k) ?? []), o]);
+  }
+  for (const groupe of lieux.values()) {
+    const contenu = document.createElement('div');
+    contenu.innerHTML = `<strong>${esc(groupe[0].ville || groupe[0].adresse)}</strong>, ${nf.format(groupe[0].km)} km<ul>${groupe.map((o) => `<li>${esc(o.entreprise || 'Société non précisée')}<br><button class="lien" data-fiche="${o.id}">${esc(o.titre)}</button></li>`).join('')}</ul>`;
+    contenu.addEventListener('click', (e) => { const id = e.target.dataset?.fiche; if (id) ouvrir(id); });
+    const n = groupe.length;
+    L.circleMarker([groupe[0].lat, groupe[0].lon], { radius: Math.min(7 + Math.sqrt(n) * 2, 24), color: '#fff', weight: 2, fillColor: '#6b35c9', fillOpacity: 0.88 })
+      .bindTooltip(n > 1 ? `${groupe[0].ville || groupe[0].adresse} : ${n} annonces` : (groupe[0].entreprise || groupe[0].titre))
+      .bindPopup(contenu, { minWidth: 230 }).addTo(calque);
+  }
+  L.circleMarker([lat, lon], { radius: 7, color: '#2b1259', weight: 3, fillColor: '#ffc857', fillOpacity: 1 }).bindTooltip(`Chez toi : ${libelle}`).addTo(calque);
+  const nouveau = `${lat},${lon},${d.reglages.rayon}`;
+  if (cadre !== nouveau) {
+    cadre = nouveau;
+    carte.fitBounds(L.latLng(lat, lon).toBounds(d.reglages.rayon * 2000));
+  }
+  const sans = liste.filter((o) => o.km === null).length;
+  $('#sans-lieu').textContent = sans ? `${sans} annonce${sans > 1 ? 's' : ''} sans lieu précis, visible${sans > 1 ? 's' : ''} seulement dans le tableau.` : '';
+}
+
+function dessinerStats(liste) {
+  const zone = $('#stats');
+  const total = liste.length;
+  if (!total) { zone.innerHTML = '<p>Aucune annonce avec ces filtres.</p>'; return; }
+  const compter = (lire) => {
+    const n = new Map();
+    for (const o of liste) for (const v of new Set([lire(o)].flat())) if (v) n.set(v, (n.get(v) ?? 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr'));
+  };
+  const tranche = (km) => (km === null ? 'Lieu inconnu' : km < 10 ? 'Moins de 10 km' : km < 25 ? '10 à 25 km' : km < 50 ? '25 à 50 km' : '50 km et plus');
+  const ordre = ['Moins de 10 km', '10 à 25 km', '25 à 50 km', '50 km et plus', 'Lieu inconnu'];
+  const groupes = [
+    ['Frontend', compter((o) => o.front), 'stack'],
+    ['Backend', compter((o) => o.back), 'stack'],
+    ['Autres outils', compter((o) => o.outils), 'stack'],
+    ['Sociétés qui publient le plus', compter((o) => o.entreprise), 'texte'],
+    ['Contrat', compter((o) => o.contrat || 'Non précisé'), 'contrat'],
+    ['Expérience', compter((o) => o.experience || 'Non précisée'), null],
+    ['Distance', compter((o) => tranche(o.km)).sort((a, b) => ordre.indexOf(a[0]) - ordre.indexOf(b[0])), null],
+    ['Sites', compter(sites), 'site'],
+  ];
+  const cliquable = (filtre, nom) => filtre && !/^Non précisé/.test(nom);
+  zone.innerHTML = `<p class="aide">Sur les ${nf.format(total)} annonces retenues par les filtres. Clique sur un nom pour voir ses annonces.</p><div class="groupes">${groupes.filter(([, l]) => l.length).map(([titre, l, filtre]) => {
+    const max = Math.max(...l.map((x) => x[1]));
+    return `<section><h2>${titre}</h2><table class="barres"><tbody>${l.slice(0, 12).map(([nom, n]) => `<tr title="${esc(nom)} : ${n} annonce${n > 1 ? 's' : ''} sur ${total}"><th scope="row">${cliquable(filtre, nom) ? `<button data-filtre="${filtre}" data-valeur="${esc(nom)}">${esc(nom)}</button>` : esc(nom)}</th><td><i style="width:${(n / max) * 100}%"></i></td><td>${nf.format(n)} · ${Math.round((n / total) * 100)} %</td></tr>`).join('')}</tbody></table></section>`;
+  }).join('')}</div>`;
+}
+
+/* ---------- Fiche d'une annonce ---------- */
+
+const fiche = $('#fiche');
+
+const ouvrir = essayer(async (id) => {
+  const o = await api(`offres/${id}`);
+  dessinerFiche(o);
+  if (!fiche.open) fiche.showModal();
+  fiche.scrollTop = 0;
+  if (!o.lu) modifier(id, { lu: true });
+});
+
+function dessinerFiche(o) {
+  const textes = new Map();
+  for (const p of o.publications) textes.set(p.texte, [...(textes.get(p.texte) ?? []), p]);
+  const separable = o.publications.length > 1;
+  const ligne = (t, v) => (v ? `<dt>${t}</dt><dd>${esc(v)}</dd>` : '');
+  const champ = (nom, titre) => `<label class="champ"><span>${titre}</span><input name="${nom}" value="${esc(o[nom])}"></label>`;
+  fiche.innerHTML = `<div class="dedans">
+    <div class="haut"><div><h2>${esc(o.titre)}</h2><p style="margin:0">${esc(o.entreprise || 'Société non précisée')}</p></div><button data-fermer>Fermer</button></div>
+    <div class="actions">
+      <button data-nonlue>Marquer comme non lue</button>
+      ${o.statut === 'active' ? '<button data-oter>Supprimer</button>' : '<button data-remettre>Remettre dans le tableau</button>'}
+    </div>
+    <dl>
+      ${ligne('Adresse', o.adresse || o.ville)}
+      ${ligne('Distance', o.km === null ? '' : `${nf.format(o.km)} km à vol d'oiseau`)}
+      ${ligne('Contrat', o.contrat)}
+      ${ligne('Expérience', o.experience)}
+      ${ligne('Contact', o.contact)}
+      ${ligne('Frontend', o.front.join(', '))}
+      ${ligne('Backend', o.back.join(', '))}
+      ${ligne('Autres outils', o.outils.join(', '))}
+    </dl>
+    <details>
+      <summary>Corriger ou compléter</summary>
+      <form id="corriger">
+        <div class="duo">${champ('titre', 'Poste')}${champ('entreprise', 'Société')}</div>
+        ${champ('adresse', 'Adresse')}
+        <div class="duo">${champ('experience', 'Expérience')}
+        <label class="champ"><span>Contrat</span><select name="contrat"><option value="">Non précisé</option>${['Alternance', 'Stage', 'CDI', 'CDD', 'Autre'].map((c) => `<option${c === o.contrat ? ' selected' : ''}>${c}</option>`).join('')}</select></label></div>
+        ${champ('contact', 'Contact')}
+        <label class="champ"><span>Note personnelle</span><textarea name="note" rows="3">${esc(o.note)}</textarea></label>
+        <button class="fort">Enregistrer</button>
+      </form>
+    </details>
+    ${o.note ? `<div class="annonce"><h2>Ma note</h2><div class="texte">${esc(o.note)}</div></div>` : ''}
+    ${[...textes].map(([texte, pubs]) => `<div class="annonce"><h2>Texte de l'annonce</h2>
+      <p>${pubs.map((p) => `${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.site)}</a>` : esc(p.site)}${p.date ? `, ${jour(p.date)}` : ''}${separable ? ` <button class="lien" data-separer="${esc(p.cle)}">Ce n'est pas la même offre</button>` : ''}`).join('<br>')}</p>
+      <div class="texte">${esc(texte) || 'Texte non fourni.'}</div>
+      ${pubs.some((p) => p.partiel) ? '<p class="aide" style="margin-top:12px">Ce site ne donne qu\'un extrait. Ouvre l\'annonce et colle son texte ici pour le garder.</p>' : ''}</div>`).join('')}
+    ${o.publications.some((p) => p.partiel || !p.texte) ? '<form id="completer"><label class="champ"><span>Texte complet</span><textarea name="texte" rows="5" required></textarea></label><button>Enregistrer le texte</button></form>' : ''}
+  </div>`;
+  const relire = async () => dessinerFiche(await api(`offres/${o.id}`));
+  $('[data-fermer]', fiche).onclick = () => fiche.close();
+  $('[data-nonlue]', fiche).onclick = () => { modifier(o.id, { lu: false }); fiche.close(); };
+  $('[data-oter]', fiche)?.addEventListener('click', () => { fiche.close(); supprimer(o.id); });
+  $('[data-remettre]', fiche)?.addEventListener('click', async () => { await modifier(o.id, { statut: 'active' }); relire(); });
+  for (const b of $$('[data-separer]', fiche)) {
+    b.onclick = essayer(async () => {
+      await api(`offres/${o.id}/separer`, 'POST', { cle: b.dataset.separer });
+      await charger();
+      await relire();
+      dire('Les deux offres ont maintenant chacune leur ligne.');
+    });
+  }
+  $('#corriger', fiche).onsubmit = async (e) => {
+    e.preventDefault();
+    if (await modifier(o.id, Object.fromEntries(new FormData(e.target)))) { await relire(); dire('Enregistré.'); }
+  };
+  $('#completer', fiche)?.addEventListener('submit', essayer(async (e) => {
+    e.preventDefault();
+    $('button', e.target).disabled = true;
+    try {
+      remplacer(await api(`offres/${o.id}/texte`, 'POST', { texte: e.target.texte.value }));
+      dessiner();
+      await relire();
+    } finally { const b = $('#completer button', fiche); if (b) b.disabled = false; }
+  }));
+}
+fiche.addEventListener('click', (e) => { if (e.target === fiche) fiche.close(); });
+
+/* ---------- Ajout depuis un autre site ---------- */
+
+// Exécuté sur la page de l'annonce, au clic sur le favori. Lit la description structurée
+// que la plupart des sites d'emploi publient pour Google, sinon le texte affiché.
+function lireLaPage(cible) {
+  const trouver = (x) => {
+    if (!x || typeof x !== 'object') return null;
+    if (Array.isArray(x)) return x.map(trouver).find(Boolean);
+    return [x['@type']].flat().includes('JobPosting') ? x : trouver(x['@graph']);
+  };
+  let j = null;
+  for (const s of document.querySelectorAll('script[type="application/ld+json"]')) {
+    try { j = j || trouver(JSON.parse(s.textContent)); } catch { /* bloc illisible */ }
+  }
+  const choisi = String(getSelection());
+  const lieu = [j?.jobLocation].flat()[0]?.address;
+  const a = {
+    url: location.href,
+    site: location.hostname,
+    titre: j?.title || document.querySelector('h1')?.innerText || document.title,
+    entreprise: j?.hiringOrganization?.name || '',
+    lieu: typeof lieu === 'string' ? lieu : [lieu?.streetAddress, lieu?.postalCode, lieu?.addressLocality].filter(Boolean).join(' '),
+    contrat: [j?.employmentType].flat().join(' '),
+    date: j?.datePosted || '',
+    texte: (choisi.length > 80 ? choisi : j?.description || (document.querySelector('main') || document.body).innerText).slice(0, 25000),
+  };
+  window.open(`${cible}/#annonce=${encodeURIComponent(JSON.stringify(a))}`, '_blank');
+}
+const favori = () => `javascript:${encodeURIComponent(`(${lireLaPage})(${JSON.stringify(location.origin)})`)}`;
+
+const NOMS = { linkedin: 'LinkedIn', indeed: 'Indeed', glassdoor: 'Glassdoor', hellowork: 'HelloWork', welcometothejungle: 'Welcome to the Jungle', apec: 'Apec', francetravail: 'France Travail', meteojob: 'Meteojob', monster: 'Monster', jobteaser: 'JobTeaser' };
+const nomSite = (h) => NOMS[Object.keys(NOMS).find((k) => String(h).split('.').includes(k))] ?? String(h ?? '').replace(/^www\./, '');
+const CONTRATS_GOOGLE = { FULL_TIME: '', PART_TIME: '', INTERN: 'Stage', TEMPORARY: 'CDD', CONTRACTOR: 'Autre' };
+
+// Le texte peut arriver en HTML, parfois avec ses balises échappées. Le document analysé reste inerte.
+function lisible(brut) {
+  let t = String(brut ?? '');
+  for (let i = 0; i < 2 && /(<|&lt;)\/?(p|br|li|ul|div|strong)\b/i.test(t); i++) {
+    t = new DOMParser().parseFromString(t.replace(/<(br|\/p|\/li|\/div|\/h\d)\b[^>]*>/gi, '\n$&'), 'text/html').body.textContent;
+  }
+  return t.replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function ouvrirSaisie(a = {}) {
+  const s = $('#saisie');
+  const texte = lisible(a.texte);
+  const devine = String(a.contrat ?? '').split(' ').map((x) => CONTRATS_GOOGLE[x]).find(Boolean) ?? '';
+  const champ = (nom, titre, v, plus = '') => `<label class="champ"><span>${titre}</span><input name="${nom}" value="${esc(v)}" ${plus}></label>`;
+  s.innerHTML = `<form class="dedans">
+    <div class="haut"><h2>Ajouter une annonce</h2><button type="button" data-fermer>Fermer</button></div>
+    <p class="aide">${a.url ? 'Vérifie les champs, puis enregistre.' : 'Pour les annonces trouvées à la main. Sur LinkedIn, Indeed ou HelloWork, le bouton de l’onglet Favoris remplit ce formulaire tout seul.'}</p>
+    ${champ('titre', 'Poste', String(a.titre ?? '').trim(), 'required')}
+    <div class="duo">${champ('entreprise', 'Société', a.entreprise)}${champ('lieu', 'Adresse ou ville', a.lieu)}</div>
+    <div class="duo">${champ('site', 'Site', nomSite(a.site))}
+    <label class="champ"><span>Contrat</span><select name="contrat"><option value="">À déduire du texte</option>${['Alternance', 'Stage', 'CDI', 'CDD', 'Autre'].map((c) => `<option${c === devine ? ' selected' : ''}>${c}</option>`).join('')}</select></label></div>
+    ${champ('url', 'Lien', a.url, 'type="url"')}
+    <label class="champ"><span>Texte de l'annonce</span><textarea name="texte" rows="9">${esc(texte)}</textarea></label>
+    <button class="fort">Enregistrer</button>
+  </form>`;
+  $('[data-fermer]', s).onclick = () => s.close();
+  $('form', s).onsubmit = essayer(async (e) => {
+    e.preventDefault();
+    const b = $('.fort', s);
+    b.disabled = true;
+    b.textContent = 'Enregistrement…';
+    try {
+      const r = await api('offres', 'POST', { ...Object.fromEntries(new FormData(e.target)), date: a.date });
+      s.close();
+      await charger();
+      if (r.supprimee) dire('Tu avais déjà supprimé cette offre.', 'La remettre', () => modifier(r.offre.id, { statut: 'active' }));
+      else dire(r.nouvelle ? 'Annonce ajoutée.' : 'Offre déjà connue : le site a été ajouté à sa ligne.', 'Ouvrir', () => ouvrir(r.offre.id));
+    } finally { b.disabled = false; b.textContent = 'Enregistrer'; }
+  });
+  s.showModal();
+}
+
+function lireAdresse() {
+  if (document.body.classList.contains('ferme')) return;
+  const { hash, search } = location;
+  if (hash.length < 2 && !search) return;
+  history.replaceState(null, '', '/');
+  if (hash.startsWith('#offre=')) return ouvrir(hash.slice(7));
+  if (hash.startsWith('#annonce=')) {
+    try { return ouvrirSaisie(JSON.parse(decodeURIComponent(hash.slice(9)))); } catch { return dire("L'annonce n'a pas pu être lue. Colle son texte à la main."); }
+  }
+  // Page partagée vers l'application installée (menu Partager d'Android).
+  const q = new URLSearchParams(search);
+  const texte = q.get('texte') ?? '';
+  const url = q.get('lien') || texte.match(/https?:\/\/\S+/)?.[0];
+  if (url || texte) ouvrirSaisie({ titre: q.get('titre') ?? '', url, texte: texte.replace(url, '').trim(), site: URL.canParse(url) ? new URL(url).hostname : '' });
+}
+
+/* ---------- Favoris : les sites à consulter soi-même ---------- */
+
+function recherches() {
+  const { centre, rayon } = d.reglages;
+  const q = encodeURIComponent('alternance développeur full stack');
+  const ville = encodeURIComponent(centre.ville || centre.libelle);
+  return [
+    { nom: 'LinkedIn', url: `https://www.linkedin.com/jobs/search/?keywords=${q}&location=${ville}` },
+    { nom: 'Indeed', url: `https://fr.indeed.com/jobs?q=${q}&l=${ville}&radius=${rayon}` },
+    { nom: 'HelloWork', url: `https://www.hellowork.com/fr-fr/emploi/recherche.html?k=${q}&l=${ville}&ray=${rayon}` },
+    { nom: 'Welcome to the Jungle', url: `https://www.welcometothejungle.com/fr/jobs?query=${q}` },
+    { nom: 'Glassdoor', url: 'https://www.glassdoor.fr/Emploi/index.htm' },
+  ];
+}
+
+const liensFavoris = () => {
+  const { liens = [], liensRetires = [], centre } = d.reglages;
+  return centre ? [...recherches().filter((l) => !liensRetires.includes(l.nom)), ...liens] : [];
+};
+
+const garderLiens = async (corps) => { d.reglages = await api('reglages', 'POST', corps); dessiner(); };
+
+function dessinerFavoris() {
+  const zone = $('#favoris');
+  const actives = d.offres.filter((o) => o.statut === 'active');
+  zone.innerHTML = `<p class="chapeau">Ces sites interdisent la collecte automatique. Ouvre ta recherche, puis garde les annonces qui te plaisent.</p>
+    <ul class="sites">${liensFavoris().map((l, i) => {
+    const gardees = actives.filter((o) => sites(o).includes(l.nom));
+    const n = gardees.filter((o) => !o.lu).length;
+    return `<li>
+      <h2><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.nom)}</a>${n ? ` <b class="pastille" aria-label="${pluriel(n, 'non lue', 'non lues')}">${n}</b>` : ''}</h2>
+      <p>${gardees.length ? `<button class="lien" data-voir="${esc(l.nom)}">${pluriel(gardees.length, 'annonce')} dans ton tableau</button>` : 'Aucune annonce gardée'}</p>
+      <button class="lien discret" data-retirer="${i}">Retirer</button></li>`;
+  }).join('')}</ul>
+    <form id="nouveau-lien"><h2>Ajouter un site</h2>
+      <label class="champ"><span>Nom</span><input name="nom" maxlength="60" required placeholder="Apec"></label>
+      <label class="champ"><span>Lien de ta recherche</span><input name="url" type="url" required placeholder="https://"></label>
+      <button class="fort">Ajouter</button></form>
+    <div class="garder"><h2>Garder une annonce</h2>
+      <p class="ordi">Fais glisser ce bouton dans la barre de favoris de ton navigateur. Devant une annonce, clique dessus : elle arrive ici, texte compris.</p>
+      <p class="ordi"><a class="favori" id="favori">Garder l'annonce</a></p>
+      <p class="tel">Copie le texte de l'annonce, puis colle-le ici. Sur Android, si l'application est installée, le menu Partager du site envoie déjà le lien ici.</p>
+      <button data-coller>Coller une annonce</button></div>`;
+  $('#favori').href = favori();
+  $('#favori').onclick = (e) => { e.preventDefault(); dire('Fais glisser ce bouton dans ta barre de favoris.'); };
+  $('#nouveau-lien').onsubmit = essayer(async (e) => {
+    e.preventDefault();
+    const nom = e.target.nom.value.trim();
+    const url = e.target.url.value.trim();
+    if (liensFavoris().some((l) => plat(l.nom) === plat(nom))) throw new Error('Ce site est déjà dans la liste.');
+    await garderLiens({ liens: [...(d.reglages.liens ?? []), { nom: NOMS[plat(nom).replace(/\W/g, '')] ?? nom, url }] });
+  });
+}
+
+$('#favoris').addEventListener('click', essayer(async (e) => {
+  const { voir, retirer, coller } = e.target.dataset;
+  if (voir) { f.reset(); f.site.value = voir; aller('tableau'); }
+  if (coller !== undefined) ouvrirSaisie();
+  if (retirer === undefined) return;
+  const l = liensFavoris()[retirer];
+  const { liens = [], liensRetires = [] } = d.reglages;
+  const avant = { liens, liensRetires };
+  await garderLiens(liens.includes(l) ? { liens: liens.filter((x) => x !== l) } : { liensRetires: [...liensRetires, l.nom] });
+  dire(`${l.nom} retiré.`, 'Annuler', essayer(() => garderLiens(avant)));
+}));
+
+/* ---------- Notifications ---------- */
+
+const enOctets = (b64) => Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const installee = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const iphone = /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const pushPossible = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const lireAbonnement = async () => (pushPossible ? (await navigator.serviceWorker.ready).pushManager.getSubscription() : null);
+
+let installer;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; if (vue === 'reglages') dessinerPush(); });
+navigator.serviceWorker?.addEventListener('message', async (e) => { await charger(); if (e.data.offre) ouvrir(e.data.offre); });
+
+/** Au démarrage : l'appareil déjà abonné se signale de nouveau au serveur. */
+async function preparerPush() {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    await navigator.serviceWorker.register('/sw.js');
+    const a = await lireAbonnement();
+    if (a) await api('abonnement', 'POST', a.toJSON());
+  } catch (e) { console.warn('Notifications :', e.message); }
+}
+
+async function activerPush() {
+  if (await Notification.requestPermission() !== 'granted') throw new Error('Les notifications sont bloquées. Autorise-les dans les réglages du navigateur ou du téléphone.');
+  const { cle } = await api('abonnement');
+  const { pushManager } = await navigator.serviceWorker.ready;
+  await (await pushManager.getSubscription())?.unsubscribe();
+  let a;
+  try {
+    a = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: enOctets(cle) });
+  } catch { throw new Error("Ce navigateur n'a pas pu activer les notifications."); }
+  await api('abonnement', 'POST', a.toJSON());
+  dire('Notifications activées sur cet appareil.');
+}
+
+async function arreterPush() {
+  const a = await lireAbonnement();
+  if (!a) return;
+  await api('abonnement', 'DELETE', { endpoint: a.endpoint });
+  await a.unsubscribe();
+}
+
+async function dessinerPush() {
+  const zone = $('#push');
+  if (!zone) return;
+  const a = await lireAbonnement().catch(() => null);
+  let etat;
+  if (iphone && !installee()) etat = "<p>Sur iPhone, installe d'abord l'application : bouton Partager de Safari, puis « Sur l'écran d'accueil ». Ouvre-la depuis son icône et reviens ici.</p>";
+  else if (!pushPossible) etat = '<p>Ce navigateur ne gère pas les notifications.</p>';
+  else if (a) etat = '<p>Activées sur cet appareil.</p><button data-push="essai">Envoyer un essai</button> <button data-push="arreter">Désactiver</button>';
+  else etat = '<p>Un message quand une ou plusieurs annonces arrivent, même application fermée.</p><button data-push="activer" class="fort">Activer sur cet appareil</button>';
+  zone.innerHTML = `${etat}${installer ? ' <button data-push="installer">Installer l\'application</button>' : ''}
+    <p class="aide">${d.enLigne ? 'La recherche tourne en ligne quatre fois par jour, même téléphone éteint.' : "Pour l'instant, la recherche tourne sur cet ordinateur : elle s'arrête quand l'application y est fermée."}</p>`;
+  for (const b of $$('button', zone)) {
+    b.onclick = essayer(async () => {
+      b.disabled = true;
+      try {
+        if (b.dataset.push === 'activer') await activerPush();
+        if (b.dataset.push === 'arreter') await arreterPush();
+        if (b.dataset.push === 'essai') { await api('essai', 'POST', { endpoint: a.endpoint }); dire('Essai envoyé.'); }
+        if (b.dataset.push === 'installer') { await installer.prompt(); installer = null; }
+      } finally { dessinerPush(); }
+    });
+  }
+}
+
+/* ---------- Réglages ---------- */
+
+function dessinerReglages() {
+  const r = d.reglages;
+  const cle = (nom, titre) => `<label class="champ"><span>${titre}${r.cles[nom] ? ', enregistrée' : ''}</span><input type="password" name="cle.${nom}" autocomplete="off" placeholder="${r.cles[nom] ? 'Laisser vide pour la garder' : ''}"></label>`;
+  $('#reglages').innerHTML = `<form>
+    <fieldset><legend>Où chercher</legend>
+      <label class="champ"><span>Mon adresse</span><input name="adresse" value="${esc(r.adresse)}" autocomplete="street-address"></label>
+      <p class="aide">Point de départ des distances et de la recherche. Reconnue comme : ${esc(r.centre.libelle)}.</p>
+      <div class="duo"><label class="champ"><span>Rayon en km</span><input type="number" name="rayon" min="1" max="200" value="${r.rayon}"></label>
+      ${d.enLigne ? '' : `<label class="champ"><span>Chercher toutes les (heures)</span><input type="number" name="intervalleHeures" min="1" max="168" value="${r.intervalleHeures}"></label>`}</div>
+      <label class="champ"><span>Métiers recherchés, un par ligne</span><textarea name="mots" rows="6">${esc(r.mots.join('\n'))}</textarea></label>
+    </fieldset>
+    <fieldset><legend>Sources automatiques</legend>
+      <p class="aide">Toutes gratuites. Une seule suffit pour commencer.</p>
+      <p><a href="https://francetravail.io" target="_blank" rel="noopener">France Travail</a> : crée un compte, une application, puis ajoute-lui l'API « Offres d'emploi ».</p>
+      <div class="duo">${cle('francetravailId', 'Identifiant client')}${cle('francetravailSecret', 'Clé secrète')}</div>
+      <p><a href="https://api.apprentissage.beta.gouv.fr" target="_blank" rel="noopener">La bonne alternance</a> : crée un compte, puis un jeton d'accès de production.</p>
+      ${cle('labonnealternance', "Jeton d'accès")}
+      <p><a href="https://developer.adzuna.com" target="_blank" rel="noopener">Adzuna</a> : agrégateur, donne seulement un extrait du texte.</p>
+      <div class="duo">${cle('adzunaId', 'Application ID')}${cle('adzunaCle', 'Application Key')}</div>
+    </fieldset>
+    <fieldset><legend>IA</legend>
+      <p class="aide">Elle trie les annonces, remplit les colonnes et compare les doublons douteux. Sans IA, des règles simples font une première lecture.</p>
+      ${d.enLigne ? '' : `<label class="champ"><span>Service</span><select name="iaFournisseur"><option value="gemini">Gemini, clé gratuite</option><option value="ollama"${r.iaFournisseur === 'ollama' ? ' selected' : ''}>Ollama, sur cet ordinateur</option></select></label>`}
+      <p>Clé Gemini : <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>, sans carte bancaire.</p>
+      ${cle('gemini', 'Clé Gemini')}
+      <div class="duo"><label class="champ"><span>Modèle Gemini</span><input name="iaModeleGemini" value="${esc(r.iaModeleGemini)}"></label>
+      ${d.enLigne ? '' : `<label class="champ"><span>Modèle Ollama</span><input name="iaModeleOllama" value="${esc(r.iaModeleOllama)}"></label>`}</div>
+    </fieldset>
+    <button class="fort">Enregistrer</button>
+  </form>
+  <fieldset><legend>Connexions</legend><p>Vérifie que chaque service répond avec les clés enregistrées.</p>
+    <button id="tester">Tester les connexions</button><ul id="connexions"></ul></fieldset>
+  <fieldset><legend>Notifications</legend><div id="push"></div></fieldset>
+  <fieldset><legend>Export</legend><p><a href="/api/export.csv">Télécharger les annonces en cours</a> pour Excel ou Numbers.</p></fieldset>
+  <fieldset><legend>Mot de passe</legend>
+    <form id="mdp">
+      <input name="utilisateur" value="annonces" autocomplete="username" hidden>
+      <div class="duo"><label class="champ"><span>Actuel</span><input type="password" name="actuel" autocomplete="current-password" required></label>
+      <label class="champ"><span>Nouveau, 10 caractères au moins</span><input type="password" name="nouveau" autocomplete="new-password" minlength="10" maxlength="200" required></label></div>
+      <button>Changer</button> <button type="button" id="sortir">Se déconnecter</button>
+    </form>
+  </fieldset>`;
+  $('#mdp').onsubmit = essayer(async (e) => {
+    e.preventDefault();
+    await api('motdepasse', 'POST', { actuel: e.target.actuel.value, nouveau: e.target.nouveau.value });
+    e.target.reset();
+    preparerPush();
+    dire('Mot de passe changé. Les autres appareils sont déconnectés.');
+  });
+  $('#sortir').onclick = essayer(async () => { await arreterPush().catch(() => {}); await api('session', 'DELETE'); location.reload(); });
+  dessinerPush();
+  $('#tester').onclick = essayer(async (e) => {
+    const b = e.target;
+    b.disabled = true;
+    b.textContent = 'Test en cours…';
+    try {
+      const l = await api('tester', 'POST', {});
+      $('#connexions').innerHTML = l.map((x) => `<li data-etat="${x.etat}"><strong>${esc(x.nom)}</strong> <span>${esc(x.detail)}</span></li>`).join('');
+    } finally { b.disabled = false; b.textContent = 'Tester les connexions'; }
+  });
+  $('#reglages form').onsubmit = essayer(async (e) => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(e.target));
+    const cles = {};
+    for (const [k, x] of Object.entries(v)) if (k.startsWith('cle.') && x.trim()) cles[k.slice(4)] = x;
+    await api('reglages', 'POST', { ...v, mots: v.mots.split('\n'), cles });
+    await charger();
+    dessinerReglages();
+    if (d.sources.some((s) => s.prete)) dire('Réglages enregistrés.', 'Chercher maintenant', lancer);
+    else dire('Réglages enregistrés.');
+  });
+}
+
+/* ---------- Gestes ---------- */
+
+function aller(v) {
+  vue = v;
+  for (const b of $$('nav button')) { if (b.dataset.vue === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  for (const s of $$('main > section')) s.hidden = s.id !== v;
+  if (v === 'reglages') dessinerReglages();
+  dessiner();
+}
+
+const lancer = essayer(async () => {
+  d.collecte = { enCours: true, etape: 'Recherche' };
+  dessinerEtat();
+  clearTimeout(suivi);
+  suivi = setTimeout(suivre, 2000);
+  // La réponse n'arrive qu'à la fin du passage. En ligne il est coupé après quelques minutes : on enchaîne tant qu'il en reste.
+  try {
+    await api('collecte', 'POST', {});
+  } finally {
+    await charger();
+  }
+  if (d.passage?.reste && !d.collecte.enCours) lancer();
+});
+
+async function suivre() {
+  clearTimeout(suivi);
+  if (document.body.classList.contains('ferme')) return;
+  let attente = 60000;
+  try {
+    const avant = d.collecte.enCours;
+    d.collecte = await api('collecte');
+    if (d.collecte.enCours) attente = 3000;
+    // La liste se rafraîchit à la fin du passage, et de temps en temps pendant.
+    if (avant !== d.collecte.enCours || (d.collecte.enCours && Date.now() - (suivre.vu ?? 0) > 15000)) { suivre.vu = Date.now(); await charger(); } else dessinerEtat();
+  } catch (e) { $('#etat').textContent = e.message; }
+  suivi = setTimeout(suivre, attente);
+}
+
+$('nav').onclick = (e) => { const v = e.target.closest('button')?.dataset.vue; if (v) { aller(v); scrollTo(0, 0); } };
+$('#chercher').onclick = lancer;
+$('#ajouter').onclick = () => ouvrirSaisie();
+$('#plus').onclick = () => { $('#plus').setAttribute('aria-expanded', String(f.classList.toggle('ouverts'))); };
+$('#tri').onchange = (e) => {
+  const [champ, sens] = e.target.value.split(':');
+  tri = { champ, sens: Number(sens) };
+  localStorage.tri = JSON.stringify(tri);
+  dessiner();
+};
+f.addEventListener('input', () => { limite = PAR_PAGE; dessiner(); });
+f.addEventListener('reset', () => setTimeout(() => { limite = PAR_PAGE; dessiner(); }));
+f.addEventListener('submit', (e) => e.preventDefault());
+
+$('#tableau').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b?.dataset.tri) {
+    tri = { champ: b.dataset.tri, sens: tri.champ === b.dataset.tri ? -tri.sens : b.dataset.tri === 'publieeLe' ? -1 : 1 };
+    localStorage.tri = JSON.stringify(tri);
+    return dessiner();
+  }
+  if (b && 'suite' in b.dataset) { limite += PAR_PAGE; return dessiner(); }
+  if (b && 'effacer' in b.dataset) return f.reset();
+  if (b?.dataset.aller) return aller(b.dataset.aller);
+  const id = e.target.closest('tr[data-id]')?.dataset.id;
+  if (!id || String(getSelection())) return;
+  if (b && 'lu' in b.dataset) return modifier(id, { lu: !d.offres.find((o) => o.id === id).lu });
+  if (b && 'supprimer' in b.dataset) return supprimer(id);
+  if (b && 'remettre' in b.dataset) return modifier(id, { statut: 'active' });
+  ouvrir(id);
+});
+
+$('#stats').addEventListener('click', (e) => {
+  const { filtre, valeur } = e.target.dataset;
+  if (!filtre) return;
+  f[filtre].value = valeur;
+  aller('tableau');
+});
+
+window.addEventListener('hashchange', lireAdresse);
+montrerPorte();

@@ -78,7 +78,7 @@ th { font-weight: 550; font-size: 13px; color: var(--gris); white-space: nowrap;
 th button { border: 0; background: none; padding: 0; color: inherit; font-weight: inherit; border-radius: 3px; }
 th[aria-sort] button { color: var(--accent); font-weight: 700; }
 th:first-child, td:first-child { padding-left: 20px; }
-th:last-child, td:last-child { padding-right: 14px; }
+th:last-child, td:last-child { padding-right: 10px; }
 #tableau tbody tr { cursor: pointer; }
 #tableau tbody tr:last-child td { border-bottom: 0; }
 td { min-width: 70px; overflow-wrap: anywhere; }
@@ -98,10 +98,17 @@ tr:hover .poste .lien { color: var(--accent); }
 .nonlue .poste .lien, .nonlue .societe > span { font-weight: 750; }
 /* La corbeille reste visible quand le tableau défile sur le côté. */
 #tableau tbody tr { background: var(--fond); }
-.geste { text-align: right; min-width: 0; position: sticky; right: 0; background: inherit; }
+.geste { text-align: right; min-width: 0; white-space: nowrap; position: sticky; right: 0; background: inherit; }
 #tableau tbody tr:hover { background: var(--creux); }
 .geste svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.geste [data-supprimer] { padding: 7px; border-color: transparent; background: none; color: var(--gris); }
+.geste button { display: block; margin-left: auto; }
+.geste [data-supprimer], .geste [data-favori] { padding: 7px; border-color: transparent; background: none; color: var(--gris); }
+.geste [data-favori]:hover { color: var(--accent); border-color: var(--accent); }
+.geste [data-favori] span { display: none; }
+[data-favori][aria-pressed=true] { color: var(--accent) !important; }
+[data-favori][aria-pressed=true] svg { fill: currentColor !important; }
+.actions [data-favori] { display: flex; align-items: center; gap: 8px; }
+.actions svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .geste [data-supprimer]:hover { color: var(--alerte); border-color: var(--alerte); }
 .geste [data-supprimer] span { display: none; }
 .vide { max-width: 580px; padding: 64px 32px 80px; }
@@ -128,12 +135,12 @@ tr:hover .poste .lien { color: var(--accent); }
 .barres i { display: block; height: 14px; margin-top: 4px; background: var(--barre); border-radius: 0 4px 4px 0; min-width: 3px; }
 .aide { color: var(--gris); font-size: 14px; margin: 0 0 14px; }
 
-#favoris { padding: 30px 32px 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; }
-.chapeau { grid-column: 1 / -1; margin: 0 0 12px; font-size: 17px; max-width: 62ch; }
-.sites { grid-column: 1 / -1; list-style: none; margin: 0 0 40px; padding: 0; }
+.chapeau { margin: 0 0 12px; font-size: 17px; max-width: 62ch; }
+.sites { list-style: none; margin: 0 0 24px; padding: 0; }
 .sites li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: center; gap: 4px 20px; padding: 16px 0; border-bottom: 1px solid var(--trait); }
 .sites h2, .sites p { margin: 0; }
-.sites h2 { font-size: 22px; }
+.sites h2 { font-size: 17px; }
+#reglages .sites li { margin: 0; }
 .sites h2 a { text-decoration: none; }
 .sites h2 a::after { content: ' ↗'; font-weight: 400; }
 .sites h2 a:hover { text-decoration: underline; }
@@ -264,15 +271,15 @@ details summary { cursor: pointer; margin-bottom: 12px; font-weight: 550; }
   #tableau .contrat { grid-column: 3; grid-row: 1; }
   #tableau .societe { margin-bottom: 6px; }
   #tableau .geste { margin-top: 10px; position: static; }
-  .geste [data-supprimer] { display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-color: var(--trait); }
-  .geste [data-supprimer] span { display: inline; }
-  #stats, #favoris, #reglages { padding: 24px 16px 40px; }
+  #tableau .geste { display: flex; flex-wrap: wrap; gap: 8px; }
+  .geste button { margin-left: 0; }
+  .geste [data-supprimer], .geste [data-favori] { display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-color: var(--trait); }
+  .geste [data-supprimer] span, .geste [data-favori] span { display: inline; }
+  #stats, #reglages { padding: 24px 16px 40px; }
   .groupes { grid-template-columns: 1fr; }
-  #favoris { grid-template-columns: 1fr; gap: 0; }
   .sites li { grid-template-columns: 1fr auto; }
   .sites p { grid-column: 1; grid-row: 2; }
-  .sites [data-retirer] { grid-column: 2; grid-row: 1 / 3; padding: 10px 0; }
-  .garder { margin-top: 36px; }
+  .sites [data-oter-site] { grid-column: 2; grid-row: 1 / 3; padding: 10px 0; }
   .ordi { display: none; } .tel { display: block; }
   #fond { height: calc(100dvh - 400px); min-height: 380px; }
   .dedans { padding: calc(20px + env(safe-area-inset-top)) 16px 40px; }

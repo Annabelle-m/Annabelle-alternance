@@ -63,6 +63,10 @@ async function modifier(id, corps) {
     if (!o.modifies.includes('contrat')) o.modifies.push('contrat');
   }
   if (typeof corps.lu === 'boolean') o.lu = corps.lu;
+  if (typeof corps.favori === 'boolean') {
+    o.favori = corps.favori;
+    if (o.favori) o.manuelle = true; // une annonce préférée n'est plus écartée par l'IA
+  }
   if (['active', 'supprimee'].includes(corps.statut)) {
     // Une annonce remise dans le tableau à la main n'en est plus écartée par l'IA.
     if (o.statut === 'ecartee' && corps.statut === 'active') o.manuelle = true;

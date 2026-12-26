@@ -59,6 +59,7 @@ export function preparer(brute) {
     note: '',
     statut: 'active',
     lu: false,
+    favori: false,
     ia: false,
     modifies: [],
     pasDoublonDe: [],

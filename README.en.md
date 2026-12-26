@@ -24,7 +24,8 @@ The app queries several job sources, merges duplicates, fills in the columns (co
 - **Ads received by email**: a Gmail script sends the alerts of a single label. The AI extracts the position, company, town and link.
 - **Completing an ad**: pasting its text fills in the contract, salary, stack and contact.
 - **Company directory**: address, sector and size of the company, when its name matches exactly.
-- **Favourites**: for sites without automatic collection, a bookmarklet copies the open ad into the table.
+- **Favourites**: a star keeps preferred ads in their own tab.
+- **Sites without automatic crawling**: in the settings, a browser button copies the open ad into the table.
 - **Phone**: installable app with push notifications.
 - **Export**: CSV file for Excel or Numbers.
 
@@ -112,7 +113,7 @@ npm test
 
 - France Travail no longer offers open access to its job ads. Its [public page](https://www.data.gouv.fr/dataservices/api-offres-demploi) says individuals are not eligible. The source stays in the code for anyone who is granted access.
 - La Bonne Boite provides no contact name or address: each company has a link to look them up.
-- LinkedIn, Indeed, Glassdoor, HelloWork and Welcome to the Jungle are not crawled automatically: the Favoris tab keeps the search links and lets you save one ad at a time.
+- LinkedIn, Indeed, Glassdoor, HelloWork and Welcome to the Jungle are not crawled automatically: the Réglages (settings) tab keeps the search links and lets you save one ad at a time.
 - The AI sorts the collected ads but does not search the web itself. It can be wrong: the ads it rejects stay visible in the advanced search, under "Écartées par le tri".
 - Distances are as the crow flies. If an ad only gives a town, the point is placed at the town's centre, unless the company directory provides the address.
 - Locally, the search runs every 6 hours (adjustable), and only while the app is open.

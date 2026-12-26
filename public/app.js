@@ -193,29 +193,29 @@ function triees(liste) {
 /* ---------- Affichage ---------- */
 
 function dessiner() {
-  const liste = triees(filtrees());
+  // L'onglet Favoris montre toutes les annonces préférées, sans tenir compte des filtres du tableau.
+  const liste = triees(vue === 'favoris' ? preferees() : filtrees());
   const nonLues = liste.filter((o) => !o.lu).length;
-  $('#compte').textContent = (vue === 'societes' ? titreSocietes() : TITRES[vue]) ?? `${pluriel(liste.length, 'annonce')}, ${pluriel(nonLues, 'non lue', 'non lues')}`;
+  $('#compte').textContent = (vue === 'societes' ? titreSocietes() : vue === 'favoris' ? pluriel(liste.length, 'annonce préférée', 'annonces préférées') : TITRES[vue]) ?? `${pluriel(liste.length, 'annonce')}, ${pluriel(nonLues, 'non lue', 'non lues')}`;
   $('#filtres').hidden = Boolean(TITRES[vue]);
   dessinerPastilles();
   const actifs = ['stack', 'ville', 'site', 'experience', 'lecture'].filter((n) => f[n].value).length + f.contact.checked + (f.statut.value !== 'active');
   $('#plus span').textContent = actifs ? `Recherche avancée (${actifs})` : 'Recherche avancée';
   $('#effacer').hidden = !(actifs || f.texte.value || f.contrat.value || f.km.value);
   dessinerEtat();
-  if (vue === 'tableau') dessinerTableau(liste);
+  if (vue === 'tableau' || vue === 'favoris') dessinerTableau(liste);
   if (vue === 'societes') dessinerSocietes();
   if (vue === 'carte') dessinerCarte(liste);
   if (vue === 'stats') dessinerStats(liste);
-  if (vue === 'favoris') dessinerFavoris();
 }
 
-const TITRES = { societes: 'Sociétés à contacter', favoris: 'Mes sites favoris', reglages: 'Réglages' };
+const TITRES = { societes: 'Sociétés à contacter', favoris: 'Favoris', reglages: 'Réglages' };
+const preferees = () => d.offres.filter((o) => o.favori && o.statut !== 'supprimee');
 const pluriel = (n, un, plusieurs = `${un}s`) => `${nf.format(n)} ${n > 1 ? plusieurs : un}`;
 
 function dessinerPastilles() {
   const nonLues = d.offres.filter((o) => o.statut === 'active' && !o.lu);
-  const suivis = new Set(liensFavoris().map((l) => l.nom));
-  const nombres = { tableau: nonLues.length, favoris: nonLues.filter((o) => sites(o).some((s) => suivis.has(s))).length };
+  const nombres = { tableau: nonLues.length, favoris: preferees().filter((o) => !o.lu).length };
   for (const [v, n] of Object.entries(nombres)) {
     const p = $(`[data-vue=${v}] .pastille`);
     p.hidden = !n;
@@ -257,10 +257,25 @@ const COLONNES = [
 const puces = (nom, liste) => `<td data-nom="${nom}" class="pile${liste.length ? '' : ' rien'}">${liste.map((x) => `<span class="puce">${esc(x)}</span>`).join('') || vide}</td>`;
 const cellule = (nom, valeur, classe = '') => `<td data-nom="${nom}" class="${classe}${valeur ? '' : ' rien'}">${esc(valeur) || vide}</td>`;
 
+const etoile = (o) => {
+  const titre = o.favori ? 'Retirer des favoris' : 'Ajouter aux favoris';
+  return `<button data-favori aria-pressed="${Boolean(o.favori)}" title="${titre}" aria-label="${titre}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span>Favori</span></button>`;
+};
+
+async function basculerFavori(o) {
+  const r = await modifier(o.id, { favori: !o.favori });
+  if (r) dire(r.favori ? 'Ajoutée aux favoris.' : 'Retirée des favoris.', 'Annuler', () => modifier(o.id, { favori: !r.favori }));
+  return r;
+}
+
 function dessinerTableau(liste) {
   $('#tri').value = `${tri.champ}:${tri.sens}`;
   const zone = $('#tableau');
   if (!liste.length) {
+    if (vue === 'favoris') {
+      zone.innerHTML = '<div class="vide"><h2>Aucun favori pour le moment</h2><p>Touche l\'étoile d\'une annonce pour la garder ici.</p><button data-aller="tableau">Voir les annonces</button></div>';
+      return;
+    }
     const aucune = !d.offres.length;
     const prete = d.sources.some((s) => s.prete);
     zone.innerHTML = aucune && !prete
@@ -288,7 +303,7 @@ function dessinerTableau(liste) {
       ${cellule('Publiée sur', sites(o).join(', '))}
       ${cellule('Date', jour(o.publieeLe), 'nb')}
       ${cellule('Distance', o.km === null ? '' : `${nf.format(o.km)} km`, 'nb')}
-      <td class="geste">${o.statut === 'active' ? `<button data-supprimer title="Supprimer" aria-label="Supprimer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Supprimer</span></button>` : '<button data-remettre>Remettre</button>'}</td>
+      <td class="geste">${etoile(o)}${o.statut === 'active' ? `<button data-supprimer title="Supprimer" aria-label="Supprimer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Supprimer</span></button>` : '<button data-remettre>Remettre</button>'}</td>
     </tr>`).join('');
   zone.innerHTML = `<table><thead><tr>${tete}</tr></thead><tbody>${lignes}</tbody></table>${liste.length > limite ? `<div class="suite"><button data-suite>Afficher ${Math.min(PAR_PAGE, liste.length - limite)} annonces de plus</button></div>` : ''}`;
 }
@@ -443,6 +458,7 @@ function dessinerFiche(o) {
   fiche.innerHTML = `<div class="dedans">
     <div class="haut"><div><h2>${esc(o.titre)}</h2><p style="margin:0">${esc(o.entreprise || 'Société non précisée')}</p></div><button data-fermer>Fermer</button></div>
     <div class="actions">
+      ${etoile(o)}
       <button data-nonlue>Marquer comme non lue</button>
       ${o.statut === 'active' ? '<button data-oter>Supprimer</button>' : '<button data-remettre>Remettre dans le tableau</button>'}
     </div>
@@ -495,6 +511,7 @@ function dessinerFiche(o) {
     else if (r.ia) dire("Texte enregistré et lu par l'IA.");
     else dire("Texte enregistré. L'IA n'a pas pu le lire maintenant, elle réessaiera à la prochaine recherche.");
   };
+  $('[data-favori]', fiche).onclick = async () => { if (await basculerFavori(o)) relire(); };
   $('[data-fermer]', fiche).onclick = () => fiche.close();
   $('[data-nonlue]', fiche).onclick = () => { modifier(o.id, { lu: false }); fiche.close(); };
   $('[data-oter]', fiche)?.addEventListener('click', () => { fiche.close(); supprimer(o.id); });
@@ -594,7 +611,7 @@ function ouvrirSaisie(a = {}) {
   const champ = (nom, titre, v, plus = '') => `<label class="champ"><span>${titre}</span><input name="${nom}" value="${esc(v)}" ${plus}></label>`;
   s.innerHTML = `<form class="dedans">
     <div class="haut"><h2>Ajouter une annonce</h2><button type="button" data-fermer>Fermer</button></div>
-    <p class="aide">${a.url ? 'Vérifie les champs, puis enregistre.' : 'Pour les annonces trouvées à la main. Sur LinkedIn, Indeed ou HelloWork, le bouton de l’onglet Favoris remplit ce formulaire tout seul.'}</p>
+    <p class="aide">${a.url ? 'Vérifie les champs, puis enregistre.' : 'Pour les annonces trouvées à la main. Sur LinkedIn, Indeed ou HelloWork, le bouton des Réglages remplit ce formulaire tout seul.'}</p>
     ${champ('titre', 'Poste', String(a.titre ?? '').trim(), 'required')}
     <div class="duo">${champ('entreprise', 'Société', a.entreprise)}${champ('lieu', 'Adresse ou ville', a.lieu)}</div>
     <div class="duo">${champ('site', 'Site', nomSite(a.site))}
@@ -635,7 +652,7 @@ function lireAdresse() {
   if (url || texte) ouvrirSaisie({ titre: q.get('titre') ?? '', url, texte: texte.replace(url, '').trim(), site: URL.canParse(url) ? new URL(url).hostname : '' });
 }
 
-/* ---------- Favoris : les sites à consulter soi-même ---------- */
+/* ---------- Sites à consulter soi-même, dans les réglages ---------- */
 
 function recherches() {
   const { centre, rayon } = d.reglages;
@@ -650,51 +667,52 @@ function recherches() {
   ];
 }
 
-const liensFavoris = () => {
+const liensSites = () => {
   const { liens = [], liensRetires = [], centre } = d.reglages;
   return centre ? [...recherches().filter((l) => !liensRetires.includes(l.nom)), ...liens] : [];
 };
 
-const garderLiens = async (corps) => { d.reglages = await api('reglages', 'POST', corps); dessiner(); };
+const garderLiens = async (corps) => { d.reglages = await api('reglages', 'POST', corps); dessinerSites(); };
 
-function dessinerFavoris() {
-  const zone = $('#favoris');
+function dessinerSites() {
+  const zone = $('#sites');
   const actives = d.offres.filter((o) => o.statut === 'active');
-  zone.innerHTML = `<p class="chapeau">Ces sites interdisent la collecte automatique. Ouvre ta recherche, puis garde les annonces qui te plaisent.</p>
-    <ul class="sites">${liensFavoris().map((l, i) => {
+  zone.innerHTML = `<fieldset><legend>Sites à consulter toi-même</legend>
+    <p>Ces sites interdisent la collecte automatique. Ouvre ta recherche, puis garde les annonces qui te plaisent.</p>
+    <ul class="sites">${liensSites().map((l, i) => {
     const gardees = actives.filter((o) => sites(o).includes(l.nom));
     const n = gardees.filter((o) => !o.lu).length;
     return `<li>
       <h2><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.nom)}</a>${n ? ` <b class="pastille" aria-label="${pluriel(n, 'non lue', 'non lues')}">${n}</b>` : ''}</h2>
       <p>${gardees.length ? `<button class="lien" data-voir="${esc(l.nom)}">${pluriel(gardees.length, 'annonce')} dans ton tableau</button>` : 'Aucune annonce gardée'}</p>
-      <button class="lien discret" data-retirer="${i}">Retirer</button></li>`;
+      <button class="lien discret" data-oter-site="${i}">Retirer</button></li>`;
   }).join('')}</ul>
-    <form id="nouveau-lien"><h2>Ajouter un site</h2>
+    <form id="nouveau-lien"><h3>Ajouter un site</h3>
       <label class="champ"><span>Nom</span><input name="nom" maxlength="60" required placeholder="Apec"></label>
       <label class="champ"><span>Lien de ta recherche</span><input name="url" type="url" required placeholder="https://"></label>
-      <button class="fort">Ajouter</button></form>
-    <div class="garder"><h2>Garder une annonce</h2>
+      <button>Ajouter ce site</button></form></fieldset>
+    <fieldset><legend>Garder une annonce depuis un site</legend>
       <p class="ordi">Fais glisser ce bouton dans la barre de favoris de ton navigateur. Devant une annonce, clique dessus : elle arrive ici, texte compris.</p>
       <p class="ordi"><a class="favori" id="favori">Garder l'annonce</a></p>
       <p class="tel">Copie le texte de l'annonce, puis colle-le ici. Sur Android, si l'application est installée, le menu Partager du site envoie déjà le lien ici.</p>
-      <button data-coller>Coller une annonce</button></div>`;
+      <button data-coller>Coller une annonce</button></fieldset>`;
   $('#favori').href = favori();
   $('#favori').onclick = (e) => { e.preventDefault(); dire('Fais glisser ce bouton dans ta barre de favoris.'); };
   $('#nouveau-lien').onsubmit = essayer(async (e) => {
     e.preventDefault();
     const nom = e.target.nom.value.trim();
     const url = e.target.url.value.trim();
-    if (liensFavoris().some((l) => plat(l.nom) === plat(nom))) throw new Error('Ce site est déjà dans la liste.');
+    if (liensSites().some((l) => plat(l.nom) === plat(nom))) throw new Error('Ce site est déjà dans la liste.');
     await garderLiens({ liens: [...(d.reglages.liens ?? []), { nom: NOMS[plat(nom).replace(/\W/g, '')] ?? nom, url }] });
   });
 }
 
-$('#favoris').addEventListener('click', essayer(async (e) => {
-  const { voir, retirer, coller } = e.target.dataset;
+$('#reglages').addEventListener('click', essayer(async (e) => {
+  const { voir, oterSite: retirer, coller } = e.target.dataset;
   if (voir) { f.reset(); f.site.value = voir; aller('tableau'); }
   if (coller !== undefined) ouvrirSaisie();
   if (retirer === undefined) return;
-  const l = liensFavoris()[retirer];
+  const l = liensSites()[retirer];
   const { liens = [], liensRetires = [] } = d.reglages;
   const avant = { liens, liensRetires };
   await garderLiens(liens.includes(l) ? { liens: liens.filter((x) => x !== l) } : { liensRetires: [...liensRetires, l.nom] });
@@ -817,6 +835,7 @@ function dessinerReglages() {
     </ol>
     <p class="aide">L'autorisation demandée par Google porte sur toute la boîte mail. Le script, lui, ne lit que ce libellé. Il contient un jeton personnel : ne le partage pas.</p>
     <p class="aide" id="etat-mails"></p></fieldset>
+  <div id="sites"></div>
   <fieldset><legend>Connexions</legend><p>Vérifie que chaque service répond avec les clés enregistrées.</p>
     <button id="tester">Tester les connexions</button><ul id="connexions"></ul></fieldset>
   <fieldset><legend>Notifications</legend><div id="push"></div></fieldset>
@@ -837,6 +856,7 @@ function dessinerReglages() {
     dire('Mot de passe changé. Les autres appareils sont déconnectés.');
   });
   $('#sortir').onclick = essayer(async () => { await arreterPush().catch(() => {}); await api('session', 'DELETE'); location.reload(); });
+  dessinerSites();
   dessinerPush();
   api('mails').then((m) => {
     $('#etat-mails').textContent = m.recus ? `Mails reçus : ${m.recus}, dont ${m.attente} à lire.${m.bilan?.erreur ? ` ${m.bilan.erreur}` : ''}` : 'Aucun mail reçu pour le moment.';
@@ -880,7 +900,7 @@ function dessinerReglages() {
 function aller(v) {
   vue = v;
   for (const b of $$('nav button')) { if (b.dataset.vue === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
-  for (const s of $$('main > section')) s.hidden = s.id !== v;
+  for (const s of $$('main > section')) s.hidden = s.id !== (v === 'favoris' ? 'tableau' : v); // les favoris s'affichent dans le même tableau
   if (v === 'reglages') dessinerReglages();
   dessiner();
 }
@@ -946,6 +966,7 @@ $('#tableau').addEventListener('click', (e) => {
   const id = e.target.closest('tr[data-id]')?.dataset.id;
   if (!id || String(getSelection())) return;
   if (b && 'lu' in b.dataset) return modifier(id, { lu: !d.offres.find((o) => o.id === id).lu });
+  if (b && 'favori' in b.dataset) return basculerFavori(d.offres.find((o) => o.id === id));
   if (b && 'supprimer' in b.dataset) return supprimer(id);
   if (b && 'remettre' in b.dataset) return modifier(id, { statut: 'active' });
   ouvrir(id);

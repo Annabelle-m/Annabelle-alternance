@@ -47,6 +47,7 @@ export function fusionner(a, b) {
   for (const c of ['front', 'back', 'outils']) a[c] = [...new Set([...a[c], ...b[c]])];
   if (RANG[b.statut] > RANG[a.statut]) a.statut = b.statut;
   a.lu = a.lu || b.lu;
+  a.favori = Boolean(a.favori || b.favori);
   a.pasDoublonDe = [...new Set([...(a.pasDoublonDe ?? []), ...(b.pasDoublonDe ?? [])])];
   if (b.publieeLe && (!a.publieeLe || b.publieeLe < a.publieeLe)) a.publieeLe = b.publieeLe;
   return a;

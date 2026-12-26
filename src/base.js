@@ -64,7 +64,7 @@ const REGLAGES = {
   iaModeleClaude: 'claude-haiku-5-5',
   iaModeleOpenai: 'gpt-6-luna',
   iaModeleOllama: 'mistral',
-  liens: [], // sites ajoutés à la main dans les favoris
+  liens: [], // sites ajoutés à la main dans les réglages
   liensRetires: [], // sites proposés d'office, puis retirés
 };
 const CLES = {

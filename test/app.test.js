@@ -203,6 +203,17 @@ test('villes des stats : écritures regroupées, télétravail et lieux vagues �
   for (const [lieu, ville] of Object.entries(attendu)) assert.equal(villeComptee(lieu), ville, lieu);
 });
 
+test('un favori reste favori après une fusion et n’est plus écarté par l’IA', async () => {
+  await cles({ labonnealternance: '', adzunaId: '' });
+  await collecter();
+  await changer(/full/i, { favori: true, manuelle: true, ia: false });
+  await cles({ francetravailId: '', gemini: 'g' });
+  reponseGemini.valeur = (c) => trier(c).map((a) => ({ ...a, pertinent: false }));
+  await collecter();
+  const o = await offre(/full/i);
+  assert.deepEqual([o.favori, o.statut, o.publications.length], [true, 'active', 3]);
+});
+
 test('deux postes différents de la même société gardent chacun leur ligne', async () => {
   const c = { entreprise: 'Fictive', lieu: 'Pessac', texte: '' };
   await ajouter({ ...c, titre: 'Développeur Java', contrat: 'CDI', url: 'https://a.fr/1' });

@@ -56,7 +56,7 @@ export const ecrireValeur = (cle, valeur) => requete('insert into valeurs values
 const REGLAGES = {
   adresse: 'Le Haillan 33185',
   centre: { libelle: 'Le Haillan', ville: 'Le Haillan', commune: '33200', codePostal: '33185', lat: 44.86943, lon: -0.690404 },
-  rayon: 100,
+  rayon: 60,
   mots: ['développeur full stack', 'développeur web', 'développeur', 'intelligence artificielle', 'ingénieur IA', 'Product builder IA'],
   intervalleHeures: 6,
   iaFournisseur: 'gemini',

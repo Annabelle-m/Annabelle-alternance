@@ -234,7 +234,7 @@ async function parcourir(source, carnet, reglages, { finAvant, avancer }) {
       await Promise.all(lot.map(situer));
       for (const o of lot) {
         const km = distanceKm(o, reglages.centre);
-        if (km !== null && km > reglages.rayon + 5) continue;
+        if (km !== null && km > reglages.rayon) continue;
         o.aAnnoncer = true;
         if (inserer(carnet, o).nouvelle) ligne.nouvelles++;
       }

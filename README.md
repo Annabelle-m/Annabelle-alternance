@@ -110,7 +110,7 @@ npm test
 - France Travail n'ouvre plus librement ses offres d'emploi. Sa [fiche publique](https://www.data.gouv.fr/dataservices/api-offres-demploi) indique que les particuliers n'y ont pas droit. La source reste dans le code pour qui obtient l'accès.
 - La Bonne Boite ne donne ni nom ni adresse de contact : chaque société a un lien pour les chercher.
 - LinkedIn, Indeed, Glassdoor, HelloWork et Welcome to the Jungle ne sont pas parcourus automatiquement : l'onglet Favoris garde les liens de recherche et permet d'enregistrer une annonce à la fois.
-- L'IA trie les annonces collectées, mais ne cherche pas elle-même sur le web. Elle peut se tromper : ses rejets restent visibles dans la recherche avancée, sous « Écartées par l'IA ».
+- L'IA trie les annonces collectées, mais ne cherche pas elle-même sur le web. Elle peut se tromper : ses rejets restent visibles dans la recherche avancée, sous « Écartées par le tri ».
 - Les distances sont à vol d'oiseau. Si l'annonce ne donne que la ville, le point est placé au centre de la commune, sauf si l'annuaire des entreprises fournit l'adresse.
 - En local, la recherche tourne toutes les 6 heures (réglable), et seulement quand l'application est ouverte.
 - Les notifications sur téléphone demandent la version en ligne. Sur iPhone, il faut d'abord ajouter l'application à l'écran d'accueil.

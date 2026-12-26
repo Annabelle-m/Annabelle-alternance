@@ -271,8 +271,9 @@ test('les mails deviennent des offres sans doublon, complétées par l’annuair
   await deposerMails([mail('m1', lien('a')), mail('m2', lien('b')), mail('m1', lien('a'))]);
   await collecter();
   const l = await toutes();
-  assert.equal(l.length, 1);
-  const [o] = l;
+  assert.deepEqual(l.filter((x) => x.statut === 'ecartee').map((x) => [x.titre, x.motif]), [['Commercial', 'Métier hors cible']]);
+  const [o, ...reste] = l.filter((x) => x.statut === 'active');
+  assert.equal(reste.length, 0);
   assert.deepEqual([o.titre, o.salaire, o.secteur, o.effectif, o.adresse, o.lu], ['Product Builder IA', '40 k€', 'Programmation informatique', '20 à 49 salariés', '3 RUE FICTIVE 33600 PESSAC', false]);
   assert.deepEqual(o.publications.map((p) => [p.site, p.url, p.partiel]), [['LinkedIn', 'https://www.linkedin.com/jobs/view/4012345678/', true]]);
   assert.deepEqual(await etatMails(), { recus: 2, attente: 0 });

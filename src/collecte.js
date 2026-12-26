@@ -112,7 +112,7 @@ function appliquerAnalyse(o, a) {
   // Un contact n'est gardé que s'il figure vraiment dans l'annonce.
   const contact = String(a.contact ?? '').split(/[·,;|\n]/).map((x) => x.trim()).filter((x) => x.length > 2 && texte.includes(x.toLowerCase()));
   if (!o.contact && contact.length) mettre('contact', contact.join(' · '));
-  if (!a.pertinent && o.statut === 'active' && !o.manuelle && !o.modifies.length) o.statut = 'ecartee';
+  if (!a.pertinent && o.statut === 'active' && !o.manuelle && !o.modifies.length) Object.assign(o, { statut: 'ecartee', motif: 'Métier hors cible' });
   o.ia = true;
 }
 
@@ -271,11 +271,12 @@ async function parcourirMails(carnet, reglages, { finAvant, avancer }) {
       await carnet.recharger();
       ligne.trouvees += offres.length;
       const connues = new Map(carnet.offres.flatMap((o) => o.publications.map((p) => [p.cle, o])));
-      for (const { ia, ...brute } of offres) {
+      for (const { ia, horsCible, ...brute } of offres) {
         const [p] = brute.publications;
         if (connues.has(p.cle)) continue;
         const o = preparer(brute);
-        if (await horsZone(o, reglages)) o.statut = 'ecartee';
+        o.motif = horsCible ? 'Métier hors cible' : await horsZone(o, reglages) ? 'Hors zone' : '';
+        if (o.motif) o.statut = 'ecartee';
         else await situer(o, reglages.centre);
         o.ia = ia; // déjà triée par l'IA à la lecture du mail
         o.aAnnoncer = o.statut === 'active';

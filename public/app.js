@@ -434,6 +434,7 @@ function dessinerFiche(o) {
       <button class="fort">Remplir la fiche</button>
     </form>` : ''}
     <dl>
+      ${ligne('Écartée', o.statut === 'ecartee' ? o.motif : '')}
       ${ligne('Adresse', o.adresse || o.ville)}
       ${ligne('Distance', o.km === null ? '' : `${nf.format(o.km)} km à vol d'oiseau`)}
       ${ligne('Secteur', o.secteur)}

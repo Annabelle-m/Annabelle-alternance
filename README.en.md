@@ -110,7 +110,7 @@ npm test
 - France Travail no longer offers open access to its job ads. Its [public page](https://www.data.gouv.fr/dataservices/api-offres-demploi) says individuals are not eligible. The source stays in the code for anyone who is granted access.
 - La Bonne Boite provides no contact name or address: each company has a link to look them up.
 - LinkedIn, Indeed, Glassdoor, HelloWork and Welcome to the Jungle are not crawled automatically: the Favoris tab keeps the search links and lets you save one ad at a time.
-- The AI sorts the collected ads but does not search the web itself. It can be wrong: the ads it rejects stay visible in the advanced search, under "Écartées par l'IA".
+- The AI sorts the collected ads but does not search the web itself. It can be wrong: the ads it rejects stay visible in the advanced search, under "Écartées par le tri".
 - Distances are as the crow flies. If an ad only gives a town, the point is placed at the town's centre, unless the company directory provides the address.
 - Locally, the search runs every 6 hours (adjustable), and only while the app is open.
 - Phone notifications need the online version. On iPhone, add the app to the home screen first.

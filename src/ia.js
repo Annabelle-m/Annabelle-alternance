@@ -98,7 +98,7 @@ async function demander(reglages, consigne, schema, finAvant) {
   }
 }
 
-const PERTINENT = "true si le poste relève du développement logiciel, web ou mobile, du full stack, de l'IA, de la data orientée code ou du product building (product builder, product engineer, création de produits avec l'IA, le no-code ou le low-code). false pour la vente, le support, le réseau, l'enseignement, ou une publicité d'école sans employeur.";
+const PERTINENT = "true si le poste relève du développement logiciel, web ou mobile, du full stack, de l'IA, de la data orientée code ou du métier de Product builder IA (product builder même si l'IA n'est pas citée, product engineer, création de produits avec l'IA, le no-code ou le low-code). false pour la vente, le support, le réseau, l'enseignement, la gestion de projet, les tests, l'exploitation ou le DevOps, le graphisme, le logiciel embarqué ou bas niveau, le bénévolat, une annonce rédigée dans une autre langue que le français ou l'anglais, ou une publicité d'école sans employeur.";
 
 export async function analyser(reglages, annonces, finAvant = Infinity) {
   const consigne = `Tu lis des annonces d'emploi françaises pour une personne qui cherchera une alternance M1/M2 de développement full stack orientée IA et qui constitue un carnet d'entreprises.

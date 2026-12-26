@@ -57,7 +57,7 @@ const REGLAGES = {
   adresse: 'Le Haillan 33185',
   centre: { libelle: 'Le Haillan', ville: 'Le Haillan', commune: '33200', codePostal: '33185', lat: 44.86943, lon: -0.690404 },
   rayon: 100,
-  mots: ['développeur full stack', 'développeur web', 'développeur', 'intelligence artificielle', 'ingénieur IA', 'product builder'],
+  mots: ['développeur full stack', 'développeur web', 'développeur', 'intelligence artificielle', 'ingénieur IA', 'Product builder IA'],
   intervalleHeures: 6,
   iaFournisseur: 'gemini',
   iaModeleGemini: 'gemini-3.5-flash-lite',

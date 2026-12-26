@@ -118,7 +118,7 @@ export async function offresDuMail(reglages, mail, finAvant) {
   const ia = iaPrete(reglages);
   const trouvees = ia ? await extraireOffres(reglages, { ...mail, texte: lu.texte }, finAvant) : parRegles(lu);
   const court = (v, n) => enTexte(v).replace(/\s+/g, ' ').slice(0, n);
-  return trouvees.filter((o) => court(o.titre, 200) && (o.pertinent || semblePertinent(o.titre))).map((o) => {
+  return trouvees.filter((o) => court(o.titre, 200) && (ia || o.pertinent)).map((o) => {
     const { lien, numero } = lienPropre(lu.liens[o.lien]?.url ?? '');
     const titre = court(o.titre, 200);
     const entreprise = court(o.entreprise, 120);
@@ -126,7 +126,7 @@ export async function offresDuMail(reglages, mail, finAvant) {
     const site = siteDe(lien, mail.de);
     const empreinte = createHash('sha256').update([site, sansAccent(titre), cleEntreprise(entreprise), sansAccent(ville)].join('|')).digest('hex').slice(0, 24);
     return {
-      ia, titre, entreprise, ville,
+      ia, horsCible: !o.pertinent, titre, entreprise, ville,
       contratIndice: o.contrat && o.contrat !== 'Inconnu' ? o.contrat : '',
       experience: court(o.experience, 40),
       salaire: court(o.salaire, 80),

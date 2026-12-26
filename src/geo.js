@@ -25,7 +25,7 @@ export async function geocoder(adresse) {
 }
 
 const nomCommune = (t) => sansAccent(t).replace(/[^a-z]+/g, ' ').replace(/\bst\b/g, 'saint').replace(/\bste\b/g, 'sainte').trim();
-const LIEU_VAGUE = /^(?:|job|france(?: entiere| metropolitaine)?|europe|union europeenne|espace economique europeen|remote|hybride|teletravail|a distance|full remote)$/;
+const LIEU_VAGUE = /^(?:|job|non precise|france(?: entiere| metropolitaine)?|europe|union europeenne|espace economique europeen|remote|hybride|teletravail|a distance|full remote)$/;
 export const lieuVague = (lieu) => !/\d/.test(lieu ?? '') && LIEU_VAGUE.test(nomCommune(lieu));
 
 /** Commune française portant exactement ce nom ou ce code postal, ou null : « Barcelone » ne doit pas tomber dans le Gers. */

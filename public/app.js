@@ -35,6 +35,15 @@ function dire(texte, action, faire) {
 }
 const essayer = (f) => async (...a) => { try { return await f(...a); } catch (e) { dire(e.message); } };
 
+/** Bouton en travail : bloqué, avec un cercle qui tourne. Renvoie de quoi le remettre en état. */
+function occuper(b, texte) {
+  const avant = b.textContent;
+  b.disabled = true;
+  b.setAttribute('aria-busy', 'true');
+  if (texte) b.textContent = texte;
+  return () => { b.disabled = false; b.removeAttribute('aria-busy'); b.textContent = avant; };
+}
+
 const sites = (o) => [...new Set(o.publications.map((p) => p.site))];
 const debutant = (o) => !o.experience || /d[ée]butant/i.test(o.experience);
 const jour = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: '2-digit' }) : '');
@@ -79,7 +88,7 @@ async function montrerPorte() {
     const erreur = $('.erreur', porte);
     const b = $('.fort', porte);
     if (porte.encore && porte.encore.value !== porte.motDePasse.value) { erreur.textContent = 'Les deux mots de passe sont différents.'; return; }
-    b.disabled = true;
+    const rendre = occuper(b);
     erreur.textContent = '';
     try {
       await api('session', s.aCreer ? 'PUT' : 'POST', { motDePasse: porte.motDePasse.value, code: porte.code?.value.trim() });
@@ -88,7 +97,7 @@ async function montrerPorte() {
     } catch (x) {
       erreur.textContent = x.message;
     } finally {
-      b.disabled = false;
+      rendre();
     }
   };
 }
@@ -216,9 +225,12 @@ function dessinerPastilles() {
 
 function dessinerEtat() {
   const b = $('#chercher');
-  b.disabled = Boolean(d.collecte.enCours);
+  const enCours = Boolean(d.collecte.enCours);
+  b.disabled = enCours;
+  b.setAttribute('aria-busy', String(enCours));
+  b.textContent = enCours ? 'Recherche en cours' : 'Chercher maintenant';
   let t = '';
-  if (d.collecte.enCours) t = `${d.collecte.etape}…`;
+  if (enCours) t = `${d.collecte.etape || 'Recherche'}… Tu peux continuer à utiliser l'application.`;
   else if (d.passage) {
     const p = d.passage;
     const quand = new Date(p.date).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
@@ -249,9 +261,9 @@ function dessinerTableau(liste) {
     const aucune = !d.offres.length;
     const prete = d.sources.some((s) => s.prete);
     zone.innerHTML = aucune && !prete
-      ? `<div class="vide"><h2>Il manque une source d'annonces</h2><p>Pour remplir le tableau, crée un accès gratuit à Adzuna ou à La bonne alternance et colle la clé dans les réglages.</p><button class="fort" data-aller="reglages">Ouvrir les réglages</button></div>`
+      ? `<div class="vide"><h2>Il manque une source d'annonces</h2><p>Pour remplir le tableau, ajoute la clé de La bonne alternance ou le script de tes mails dans les réglages.</p><button class="fort" data-aller="reglages">Ouvrir les réglages</button></div>`
       : aucune
-        ? `<div class="vide"><h2>${d.collecte.enCours ? 'Recherche en cours' : 'Aucune annonce pour le moment'}</h2><p>${d.collecte.enCours ? 'Les premières annonces arrivent dans quelques instants.' : 'Lance une recherche, ou élargis le rayon et les mots-clés dans les réglages.'}</p></div>`
+        ? `<div class="vide"><h2${d.collecte.enCours ? ' class="attente"' : ''}>${d.collecte.enCours ? 'Recherche en cours' : 'Aucune annonce pour le moment'}</h2><p>${d.collecte.enCours ? 'Les premières annonces arrivent dans quelques instants.' : 'Lance une recherche, ou élargis le rayon et les mots-clés dans les réglages.'}</p></div>`
         : `<div class="vide"><h2>Aucune annonce avec ces filtres</h2><p>Retire un filtre pour en voir plus.</p><button data-effacer>Effacer les filtres</button></div>`;
     return;
   }
@@ -484,13 +496,12 @@ function dessinerFiche(o) {
   $('#completer', fiche)?.addEventListener('submit', essayer(async (e) => {
     e.preventDefault();
     const envoi = $('.fort', e.target);
-    envoi.disabled = true;
-    envoi.textContent = 'Lecture en cours…';
+    const rendre = occuper(envoi, 'Lecture en cours');
     try {
       remplacer(await api(`offres/${o.id}/texte`, 'POST', { texte: e.target.texte.value }));
       dessiner();
       await relire();
-    } finally { envoi.disabled = false; envoi.textContent = 'Remplir la fiche'; }
+    } finally { rendre(); }
   }));
   for (const b of $$('[data-copier]', fiche)) b.onclick = essayer(async () => { await navigator.clipboard.writeText(b.dataset.copier); dire('Lien copié.'); });
 }
@@ -559,15 +570,14 @@ function ouvrirSaisie(a = {}) {
   $('form', s).onsubmit = essayer(async (e) => {
     e.preventDefault();
     const b = $('.fort', s);
-    b.disabled = true;
-    b.textContent = 'Enregistrement…';
+    const rendre = occuper(b, 'Lecture en cours');
     try {
       const r = await api('offres', 'POST', { ...Object.fromEntries(new FormData(e.target)), date: a.date });
       s.close();
       await charger();
       if (r.supprimee) dire('Tu avais déjà supprimé cette offre.', 'La remettre', () => modifier(r.offre.id, { statut: 'active' }));
       else dire(r.nouvelle ? 'Annonce ajoutée.' : 'Offre déjà connue : le site a été ajouté à sa ligne.', 'Ouvrir', () => ouvrir(r.offre.id));
-    } finally { b.disabled = false; b.textContent = 'Enregistrer'; }
+    } finally { rendre(); }
   });
   s.showModal();
 }
@@ -792,12 +802,11 @@ function dessinerReglages() {
   }).catch((e) => dire(e.message));
   $('#tester').onclick = essayer(async (e) => {
     const b = e.target;
-    b.disabled = true;
-    b.textContent = 'Test en cours…';
+    const rendre = occuper(b, 'Test en cours');
     try {
       const l = await api('tester', 'POST', {});
       $('#connexions').innerHTML = l.map((x) => `<li data-etat="${x.etat}"><strong>${esc(x.nom)}</strong> <span>${esc(x.detail)}</span></li>`).join('');
-    } finally { b.disabled = false; b.textContent = 'Tester les connexions'; }
+    } finally { rendre(); }
   });
   $('#reglages form').onsubmit = essayer(async (e) => {
     e.preventDefault();

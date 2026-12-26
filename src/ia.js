@@ -85,11 +85,12 @@ async function demander(reglages, consigne, schema, finAvant) {
     }
     const erreur = (await r.json().catch(() => ({}))).error ?? {};
     if (r.status === 429 || r.status === 503) {
-      const attente = parseFloat(erreur.details?.find((x) => x.retryDelay)?.retryDelay) || 30;
-      if (essai === 0 && attente <= 65 && Date.now() + attente * 1000 < finAvant) {
+      const attente = parseFloat(erreur.details?.find((x) => x.retryDelay)?.retryDelay) || 20 * (essai + 1);
+      if (essai < 3 && attente <= 65 && Date.now() + attente * 1000 < finAvant) {
         await new Promise((ok) => setTimeout(ok, (attente + 1) * 1000));
         continue;
       }
+      if (r.status === 503) throw new QuotaAtteint('IA surchargée, la suite au prochain passage');
       throw new QuotaAtteint('quota gratuit atteint, la suite au prochain passage');
     }
     if (r.status === 404) throw new Error(`modèle « ${reglages.iaModeleGemini} » inconnu, à changer dans les réglages`);
@@ -98,7 +99,7 @@ async function demander(reglages, consigne, schema, finAvant) {
   }
 }
 
-const PERTINENT = "true si le poste relève du développement logiciel, web ou mobile, du full stack, de l'IA, de la data orientée code ou du métier de Product builder IA (product builder même si l'IA n'est pas citée, product engineer, création de produits avec l'IA, le no-code ou le low-code). false pour la vente, le support, le réseau, l'enseignement, la gestion de projet, les tests, l'exploitation ou le DevOps, le graphisme, le logiciel embarqué ou bas niveau, le bénévolat, une annonce rédigée dans une autre langue que le français ou l'anglais, ou une publicité d'école sans employeur.";
+const PERTINENT = "true si le poste relève du développement logiciel, web ou mobile, du full stack, de l'IA, de la data orientée code ou du métier de Product builder IA (product builder même si l'IA n'est pas citée, product engineer, création de produits avec l'IA, le no-code ou le low-code). false pour la vente, le support, le réseau, l'enseignement, la gestion de projet, les tests, l'exploitation ou le DevOps, le graphisme, le logiciel embarqué ou bas niveau, le bénévolat, une annonce rédigée dans une autre langue que le français ou l'anglais, ou une publicité d'école sans employeur. Le langage ne compte pas : un poste de développeur ou d'ingénieur en développement logiciel C#, .NET, Java ou PHP donne true. En cas de doute, true.";
 
 export async function analyser(reglages, annonces, finAvant = Infinity) {
   const consigne = `Tu lis des annonces d'emploi françaises pour une personne qui cherchera une alternance M1/M2 de développement full stack orientée IA et qui constitue un carnet d'entreprises.

@@ -333,3 +333,12 @@ test('la même annonce sous deux noms de société est soumise à l’IA', async
   b.salaire = "33 k € - 38 k € (Estimation de l'employeur)";
   assert.equal(comparer(a, b), 'peut-etre');
 });
+
+test('un mail aux offres déjà relevées est rangé sans appeler l’IA', async () => {
+  await cles({ ...sansSource, gemini: 'k' });
+  const offres = [['1', 'Développeur React', true], ['2', 'Greffier', false]].map(([n, titre, pertinent]) => ({ url: `https://www.linkedin.com/jobs/view/401234567${n}/`, titre, entreprise: 'Labo Fictif', ville: 'Pessac', contrat: '', salaire: '', pertinent }));
+  await requete('insert into mails values ($1, $2::jsonb)', ['m1', JSON.stringify({ de: '', date: '2026-12-20T12:00:00.000Z', offres })]);
+  await collecter();
+  assert.deepEqual((await toutes()).map((o) => [o.titre, o.statut, o.ia]).sort(), [['Développeur React', 'active', true], ['Greffier', 'ecartee', true]]);
+  assert.ok(!appels.some((a) => String(a).includes('generativelanguage')));
+});

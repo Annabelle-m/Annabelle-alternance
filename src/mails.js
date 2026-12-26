@@ -112,11 +112,11 @@ export function lireMail(corps) {
 /** Sans IA : seuls les liens dont le libellé ressemble à un poste. Le reste de la fiche se complète à la main. */
 const parRegles = ({ liens }) => liens.map((l, lien) => ({ lien, titre: l.texte.slice(0, 150), pertinent: l.texte.length < 150 && semblePertinent(l.texte) }));
 
-/** Offres d'un mail, au format des autres sources. */
+/** Offres d'un mail, au format des autres sources. Un mail importé avec ses offres déjà relevées et triées ne coûte aucun appel à l'IA. */
 export async function offresDuMail(reglages, mail, finAvant) {
-  const lu = lireMail(mail.corps);
-  const ia = iaPrete(reglages);
-  const trouvees = ia ? await extraireOffres(reglages, { ...mail, texte: lu.texte }, finAvant) : parRegles(lu);
+  const lu = mail.offres ? { liens: mail.offres.map((o) => ({ url: o.url })) } : lireMail(mail.corps);
+  const ia = Boolean(mail.offres) || iaPrete(reglages);
+  const trouvees = mail.offres ? mail.offres.map((o, lien) => ({ ...o, lien })) : ia ? await extraireOffres(reglages, { ...mail, texte: lu.texte }, finAvant) : parRegles(lu);
   const court = (v, n) => enTexte(v).replace(/\s+/g, ' ').slice(0, n);
   return trouvees.filter((o) => court(o.titre, 200) && (ia || o.pertinent)).map((o) => {
     const { lien, numero } = lienPropre(lu.liens[o.lien]?.url ?? '');

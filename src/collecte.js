@@ -265,8 +265,8 @@ async function parcourirMails(carnet, reglages, { finAvant, avancer }) {
   try {
     for (const [i, { id, contenu }] of mails.entries()) {
       if (Date.now() > finAvant) { ligne.incomplete = true; break; }
-      await avancer(`Lecture des mails : ${i} sur ${mails.length}`);
-      if (i && iaPrete(reglages) && reglages.iaFournisseur !== 'ollama') await pause(PAUSE_IA);
+      await avancer(`Lecture des mails : ${i + 1} sur ${mails.length}`);
+      if (i && !contenu.offres && iaPrete(reglages) && reglages.iaFournisseur !== 'ollama') await pause(PAUSE_IA);
       const offres = await offresDuMail(reglages, contenu, finAvant);
       await carnet.recharger();
       ligne.trouvees += offres.length;

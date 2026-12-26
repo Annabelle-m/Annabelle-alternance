@@ -14,6 +14,7 @@ const { Carnet, lireReglages, ecrireReglages, lireValeur, requete } = await impo
 const { traiter } = await import('../src/app.js');
 const { abonner, composer, envoyer } = await import('../src/notifications.js');
 const { listerSocietes, marquerSociete } = await import('../src/societes.js');
+const { deposerMails, etatMails, jetonMails, lienPropre, lireMail } = await import('../src/mails.js');
 const { ajouter, collecter, tester } = await import('../src/collecte.js');
 const { trouverContact, trouverContrat, trouverExperience, trouverStack, rangerStack, semblePertinent } = await import('../src/extraction.js');
 const { distanceKm } = await import('../src/geo.js');
@@ -32,6 +33,7 @@ beforeEach(async () => {
   await requete('delete from offres');
   await requete('delete from valeurs');
   await requete('delete from societes');
+  await requete('delete from mails');
   await cles();
   reponseGemini.valeur = null;
   appels.length = 0;
@@ -245,4 +247,64 @@ test('lecture par règles', () => {
   for (const t of ['Développeur Full Stack', 'Ingénieur IA', 'Product Builder', 'Développeuse web']) assert.ok(semblePertinent(t), t);
   for (const t of ['Business Developer', 'Développeur commercial', 'Développeur foncier', 'Boulanger']) assert.ok(!semblePertinent(t), t);
   assert.ok(Math.abs(distanceKm({ lat: 44.8378, lon: -0.5792 }, { lat: 48.8566, lon: 2.3522 }) - 499) < 5);
+});
+
+const sansSource = { francetravailId: '', labonnealternance: '', adzunaId: '' };
+const mail = (id, liens) => ({ id, de: 'LinkedIn <jobs-noreply@linkedin.com>', sujet: 'Alerte', date: '2026-12-20T08:00:00Z', corps: `<html><head><style>p{}</style></head><body>${liens.map(([url, titre]) => `<a href="${url}">${titre}</a><p>Labo Fictif · Pessac</p>`).join('')}<a href="https://www.linkedin.com/quitter">Se désabonner</a></body></html>` });
+
+test('les liens des mails sont numérotés, nettoyés et jamais inventés', () => {
+  const lu = lireMail(mail('m', [['https://www.linkedin.com/comm/jobs/view/4012345678?trk=a&amp;x=1', 'Product Builder']]).corps);
+  assert.deepEqual(lu.liens, [{ url: 'https://www.linkedin.com/comm/jobs/view/4012345678?trk=a&x=1', texte: 'Product Builder' }]);
+  assert.match(lu.texte, /Product Builder \[lien 0\]/);
+  assert.equal(lienPropre(lu.liens[0].url).lien, 'https://www.linkedin.com/jobs/view/4012345678/');
+  assert.equal(lienPropre('javascript:alert(1)').numero, '');
+});
+
+test('les mails deviennent des offres sans doublon, complétées par l’annuaire', async () => {
+  await cles({ ...sansSource, gemini: 'k' });
+  reponseGemini.valeur = (c) => (c.includes('[lien 0]') ? [
+    { lien: 0, pertinent: true, titre: 'Product Builder IA', entreprise: 'Labo Fictif', ville: 'Pessac', contrat: 'CDI', experience: '', salaire: '40 k€' },
+    { lien: 1, pertinent: false, titre: 'Commercial', entreprise: 'Labo Fictif', ville: 'Pessac', contrat: 'CDI', experience: '', salaire: '' },
+  ] : []);
+  const lien = (suivi) => [[`https://www.linkedin.com/comm/jobs/view/4012345678?trk=${suivi}`, 'Product Builder IA'], ['https://www.linkedin.com/comm/jobs/view/4099999999', 'Commercial']];
+  await deposerMails([mail('m1', lien('a')), mail('m2', lien('b')), mail('m1', lien('a'))]);
+  await collecter();
+  const l = await toutes();
+  assert.equal(l.length, 1);
+  const [o] = l;
+  assert.deepEqual([o.titre, o.salaire, o.secteur, o.effectif, o.adresse, o.lu], ['Product Builder IA', '40 k€', 'Programmation informatique', '20 à 49 salariés', '3 RUE FICTIVE 33600 PESSAC', false]);
+  assert.deepEqual(o.publications.map((p) => [p.site, p.url, p.partiel]), [['LinkedIn', 'https://www.linkedin.com/jobs/view/4012345678/', true]]);
+  assert.deepEqual(await etatMails(), { recus: 2, attente: 0 });
+  assert.ok(!appels.some((a) => String(a).includes('linkedin')));
+});
+
+test('une offre supprimée ne revient pas par un autre mail', async () => {
+  await cles(sansSource);
+  const liens = [['https://www.linkedin.com/comm/jobs/view/4012345678', 'Développeur full stack']];
+  await deposerMails([mail('m1', liens)]);
+  await collecter();
+  assert.equal((await toutes()).length, 1);
+  await changer(/full stack/, { statut: 'supprimee' });
+  await deposerMails([mail('m2', liens)]);
+  await collecter();
+  assert.deepEqual((await toutes()).map((o) => o.statut), ['supprimee']);
+});
+
+test('quota IA dépassé : le mail attend le prochain passage', async () => {
+  await cles({ ...sansSource, gemini: 'k' });
+  reponseGemini.valeur = () => new Response(JSON.stringify({ error: { message: 'quota', details: [{ retryDelay: '3600s' }] } }), { status: 429 });
+  await deposerMails([mail('m1', [['https://www.linkedin.com/jobs/view/4012345678', 'Développeur']])]);
+  await collecter();
+  assert.deepEqual(await etatMails(), { recus: 1, attente: 1 });
+});
+
+test('le dépôt des mails exige son jeton', async () => {
+  const serveur = createServer(traiter).listen(0);
+  try {
+    const depot = (jeton, corps) => vraiFetch(`http://localhost:${serveur.address().port}/api/depot`, { method: 'POST', headers: { Authorization: `Bearer ${jeton}` }, body: JSON.stringify(corps) });
+    assert.equal((await depot('faux', { ids: ['a'] })).status, 401);
+    const jeton = await jetonMails();
+    assert.deepEqual(await (await depot(jeton, { mails: [mail('a', [])] })).json(), { recus: 1 });
+    assert.deepEqual(await (await depot(jeton, { ids: ['a', 'b'] })).json(), { inconnus: ['b'] });
+  } finally { serveur.close(); }
 });

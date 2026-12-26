@@ -129,7 +129,7 @@ export function trouverContact(texte) {
   return [mail?.[0].replace(/\.$/, ''), tel?.[0]].filter(Boolean).join(' · ');
 }
 
-const METIER = /develop+(?:eur|euse|er)|\bdev\b|devops|full[\s-]*stack|front[\s-]*end|back[\s-]*end|\bia\b|\bai\b|intelligence artificielle|machine learning|\bml\b|\bllm\b|data scien|data engineer|ingenieure?[^,]{0,25}(?:logiciel|web|donnees)|software|programmeu|product (?:builder|engineer)|informatique|concepteur[^,]{0,20}(?:logiciel|application)|\b(?:java|php|python|react|angular|symfony|node)\b/;
+const METIER = /develop+(?:eur|euse|er)|\bdev\b|devops|full[\s-]*stack|front[\s-]*end|back[\s-]*end|\bia\b|\bai\b|intelligence artificielle|machine learning|\bml\b|\bllm\b|data scien|data engineer|ingenieure?[^,]{0,25}(?:logiciel|web|donnees)|software|programmeu|product (?:builder|engineer|maker)|\bbuilder\b|(?:no|low)[\s-]?code|informatique|concepteur[^,]{0,20}(?:logiciel|application)|\b(?:java|php|python|react|angular|symfony|node)\b/;
 const HORS = /business develop|developpeu(?:r|se)[^,]{0,12}(?:commercia|affaire|foncier|immobilier|territor|economique|clientele)|commercial|foncier|vendeu|formateur|professeur|enseignant|comptable|technicien[^,]{0,12}(?:support|maintenance|reseau)|helpdesk/;
 
 /** Premier tri sur l'intitulé : true, false. L'IA reprend ensuite les annonces gardées. */

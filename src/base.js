@@ -11,6 +11,7 @@ const TABLES = `
   );
   create table if not exists valeurs (cle text primary key, valeur jsonb not null);
   create table if not exists societes (siret text primary key, donnees jsonb not null, etat text not null default '');
+  create table if not exists mails (id text primary key, contenu jsonb);
   create table if not exists sessions (empreinte text primary key, expire timestamptz not null);
   create table if not exists abonnements (adresse text primary key, cles jsonb not null);
   create table if not exists tentatives (origine text primary key, nombre int not null, debut timestamptz not null);

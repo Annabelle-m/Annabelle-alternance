@@ -39,7 +39,7 @@ export function fusionner(a, b) {
   for (const p of b.publications) {
     if (!a.publications.some((x) => x.cle === p.cle)) a.publications.push(p);
   }
-  for (const c of ['entreprise', 'adresse', 'ville', 'contrat', 'experience', 'contact', 'note']) if (!a[c]) a[c] = b[c] ?? '';
+  for (const c of ['entreprise', 'adresse', 'ville', 'contrat', 'experience', 'salaire', 'secteur', 'effectif', 'contact', 'note']) if (!a[c]) a[c] = b[c] ?? '';
   if (!Number.isFinite(a.lat) && Number.isFinite(b.lat)) Object.assign(a, { lat: b.lat, lon: b.lon });
   for (const c of ['front', 'back', 'outils']) a[c] = [...new Set([...a[c], ...b[c]])];
   if (RANG[b.statut] > RANG[a.statut]) a.statut = b.statut;

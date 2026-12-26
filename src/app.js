@@ -3,9 +3,10 @@ import * as acces from './acces.js';
 import { Carnet, ecrireReglages, lireReglages, lireValeur, listerOffres } from './base.js';
 import { ajouter, collecter, lireEtat, preparer, relire, sourcesPretes, tester } from './collecte.js';
 import { ETATS, listerSocietes, marquerSociete } from './societes.js';
-import { CONTRATS, trouverContact, trouverStack } from './extraction.js';
+import { CONTRATS, trouverContact, trouverContrat, trouverExperience, trouverStack } from './extraction.js';
 import { distanceKm, geocoder } from './geo.js';
 import { iaPrete } from './ia.js';
+import { deposerMails, etatMails, jetonMails, jetonMailsJuste, mailsInconnus } from './mails.js';
 import { abonner, clePublique, desabonner, envoyer as notifier, toutDesabonner } from './notifications.js';
 import { enTexte } from './texte.js';
 
@@ -42,7 +43,7 @@ async function ouvrirOffre(id) {
   return [carnet, carnet.offres[0]];
 }
 
-const CHAMPS = { titre: 200, entreprise: 200, adresse: 300, experience: 60, contact: 300, note: 5000 };
+const CHAMPS = { titre: 200, entreprise: 200, adresse: 300, experience: 60, salaire: 80, contact: 300, note: 5000 };
 
 async function modifier(id, corps) {
   const [carnet, o] = await ouvrirOffre(id);
@@ -116,8 +117,8 @@ async function csv() {
     return `"${t.replace(/"/g, '""')}"`;
   };
   const lignes = (await listerOffres()).filter((o) => o.statut === 'active').map((o) => resumer(o, reglages)).sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9))
-    .map((o) => [o.entreprise, o.adresse || o.ville, o.titre, o.contrat, o.front.join(', '), o.back.join(', '), o.outils.join(', '), o.experience, o.contact, [...new Set(o.publications.map((p) => p.site))].join(', '), String(o.km ?? '').replace('.', ','), o.publieeLe.slice(0, 10), o.publications.find((p) => p.url)?.url, o.note]);
-  const entete = ['Société', 'Adresse', 'Poste', 'Contrat', 'Frontend', 'Backend', 'Autres outils', 'Expérience', 'Contact', 'Sites', 'Distance (km)', 'Publiée le', 'Lien', 'Note'];
+    .map((o) => [o.entreprise, o.adresse || o.ville, o.titre, o.contrat, o.front.join(', '), o.back.join(', '), o.outils.join(', '), o.experience, o.salaire, o.contact, [...new Set(o.publications.map((p) => p.site))].join(', '), String(o.km ?? '').replace('.', ','), o.publieeLe.slice(0, 10), o.publications.find((p) => p.url)?.url, o.note, o.secteur, o.effectif]);
+  const entete = ['Société', 'Adresse', 'Poste', 'Contrat', 'Frontend', 'Backend', 'Autres outils', 'Expérience', 'Salaire', 'Contact', 'Sites', 'Distance (km)', 'Publiée le', 'Lien', 'Note', 'Secteur', 'Taille'];
   return `\ufeff${[entete, ...lignes].map((l) => l.map(cellule).join(';')).join('\r\n')}`;
 }
 
@@ -182,6 +183,9 @@ async function changerMotDePasse(req, res) {
 
 /* ---------- Adresses ---------- */
 
+/** Il y a de quoi faire : une source avec sa clé, ou des mails à lire. */
+const aChercher = async () => sourcesPretes(await lireReglages()).some((s) => s.prete) || (await etatMails()).attente > 0;
+
 async function api(req, res, chemin) {
   const [nom, id, action] = chemin.split('/');
   const vue = async (o) => resumer(o, await lireReglages());
@@ -210,7 +214,10 @@ async function api(req, res, chemin) {
       const s = trouverStack(`${o.titre}\n${texte}`);
       for (const c of ['front', 'back', 'outils']) o[c] = [...new Set([...o[c], ...s[c]])];
       o.contact ||= trouverContact(texte);
+      o.contrat ||= trouverContrat(o.titre, texte);
+      o.experience ||= trouverExperience(texte);
       o.ia = false;
+      o.manuelle = true; // choisie à la main : l'IA ne l'écarte plus
       await relire(carnet, o.id);
       return vue(o);
     }
@@ -230,10 +237,11 @@ async function api(req, res, chemin) {
       return s;
     }
     case 'POST collecte':
-      if (!sourcesPretes(await lireReglages()).some((s) => s.prete)) throw new Refus(400, 'Ajoute au moins une source dans les réglages.');
+      if (!await aChercher()) throw new Refus(400, 'Ajoute au moins une source dans les réglages.');
       // La réponse part à la fin du passage ; la page n'attend pas, elle suit l'avancement.
       return { lancee: await collecter() };
     case 'POST reglages': return changerReglages(await corpsJson(req));
+    case 'GET mails': return { jeton: await jetonMails(), ...await etatMails(), bilan: await lireValeur('mails') };
     case 'POST tester': return tester();
     case 'GET abonnement': return { cle: await clePublique() };
     case 'POST abonnement':
@@ -268,8 +276,16 @@ export async function traiter(req, res) {
     const chemin = cheminDe(req);
     if (chemin === 'cron') {
       if (!process.env.CRON_SECRET || req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) throw new Refus(401, 'Accès refusé');
-      const pret = sourcesPretes(await lireReglages()).some((s) => s.prete);
+      const pret = await aChercher();
       return envoyer(200, 'application/json', JSON.stringify({ lancee: pret && await collecter() }));
+    }
+    // Dépôt des mails par le script Gmail. Son jeton ne donne accès à rien d'autre.
+    if (chemin === 'depot') {
+      if (req.method !== 'POST' || !await jetonMailsJuste(req.headers.authorization)) throw new Refus(401, 'Accès refusé');
+      const c = await corpsJson(req);
+      if (c.ids) return envoyer(200, 'application/json', JSON.stringify({ inconnus: await mailsInconnus(c.ids) }));
+      if (c.fin) return envoyer(200, 'application/json', JSON.stringify({ lancee: await aChercher() && await collecter() }));
+      return envoyer(200, 'application/json', JSON.stringify({ recus: await deposerMails(c.mails) }));
     }
     // Un autre site ouvert dans le navigateur ne peut rien déclencher ici.
     if (req.method !== 'GET') {

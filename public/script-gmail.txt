@@ -1,0 +1,50 @@
+// Envoie à Annabelle Alternance les mails d'un seul libellé Gmail.
+// Il lit ces mails, rien d'autre, et ne modifie rien dans la boîte.
+const LIBELLE = 'annabelle-alternance';
+const ADRESSE = '__ADRESSE__';
+const JETON = '__JETON__';
+
+// À lancer une seule fois : envoie les mails déjà reçus, puis recommence toutes les 6 heures.
+function installer() {
+  const prevu = ScriptApp.getProjectTriggers().some((d) => d.getHandlerFunction() === 'envoyer');
+  if (!prevu) ScriptApp.newTrigger('envoyer').timeBased().everyHours(6).create();
+  envoyer();
+}
+
+function envoyer() {
+  const libelle = GmailApp.getUserLabelByName(LIBELLE);
+  if (!libelle) throw new Error('Libellé introuvable : ' + LIBELLE);
+  const messages = {};
+  for (let debut = 0; ; debut += 100) {
+    const fils = libelle.getThreads(debut, 100);
+    GmailApp.getMessagesForThreads(fils).forEach((fil) => fil.forEach((m) => { messages[m.getId()] = m; }));
+    if (fils.length < 100) break;
+  }
+  const nouveaux = deposer({ ids: Object.keys(messages) }).inconnus;
+  let lot = [];
+  let taille = 0;
+  nouveaux.forEach((id) => {
+    const m = messages[id];
+    const corps = m.getBody().slice(0, 300000);
+    if (lot.length === 20 || taille + corps.length > 700000) {
+      deposer({ mails: lot });
+      lot = [];
+      taille = 0;
+    }
+    lot.push({ id: id, de: m.getFrom(), sujet: m.getSubject(), date: m.getDate().toISOString(), corps: corps });
+    taille += corps.length;
+  });
+  if (lot.length) deposer({ mails: lot });
+  if (nouveaux.length) deposer({ fin: true });
+  console.log(nouveaux.length + ' nouveaux mails envoyés');
+}
+
+function deposer(contenu) {
+  const r = UrlFetchApp.fetch(ADRESSE + '/api/depot', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + JETON },
+    payload: JSON.stringify(contenu),
+  });
+  return JSON.parse(r.getContentText());
+}

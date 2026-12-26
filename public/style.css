@@ -181,6 +181,11 @@ dt { color: var(--gris); } dd { margin: 0; overflow-wrap: anywhere; }
 .gestes { display: flex; gap: 8px; }
 .annonce { border-top: 1px solid var(--trait); padding-top: 18px; margin-top: 22px; }
 .annonce > p { margin: 0 0 10px; }
+#completer { border-top: 1px solid var(--trait); border-bottom: 1px solid var(--trait); padding: 18px 0; margin-bottom: 22px; }
+#completer p { margin: 0 0 12px; }
+.lienannonce { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+#reglages ol { margin: 0 0 14px; padding-left: 20px; }
+#reglages li + li { margin-top: 10px; }
 .texte { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 68ch; font-size: 16px; }
 details summary { cursor: pointer; margin-bottom: 12px; font-weight: 550; }
 .erreur { color: var(--alerte); }

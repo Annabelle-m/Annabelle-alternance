@@ -11,6 +11,7 @@ import * as labonnealternance from './sources/labonnealternance.js';
 import * as adzuna from './sources/adzuna.js';
 import { ApiFermee } from './sources/francetravail-acces.js';
 import * as labonneboite from './sources/labonneboite.js';
+import { mailsEnAttente, noterLecture, offresDuMail, oublierMail } from './mails.js';
 import { actualiserSocietes, societesPretes } from './societes.js';
 
 const SOURCES = [
@@ -50,6 +51,9 @@ export function preparer(brute) {
     contrat: trouverContrat(brute.titre, texte, brute.contratIndice),
     ...trouverStack(`${brute.titre}\n${texte}`),
     experience: brute.experience || trouverExperience(texte),
+    salaire: brute.salaire ?? '',
+    secteur: '',
+    effectif: '',
     contact: brute.contact || trouverContact(texte),
     note: '',
     statut: 'active',
@@ -69,9 +73,12 @@ async function situer(o) {
     const g = await geocoder(lieu).catch(() => null);
     if (g) Object.assign(o, { lat: g.lat, lon: g.lon, ville: o.ville || g.ville });
   }
-  if (!o.adresse && o.entreprise && o.ville) {
+  if (o.entreprise && (!o.adresse || !o.secteur)) {
     const e = await adresseEntreprise(o.entreprise, o.ville).catch(() => null);
-    if (e) Object.assign(o, { adresse: e.adresse, ...(e.lat && e.lon ? { lat: e.lat, lon: e.lon } : {}) });
+    if (!e) return;
+    o.secteur ||= e.secteur;
+    o.effectif ||= e.effectif;
+    if (!o.adresse && e.adresse) Object.assign(o, { adresse: e.adresse, ville: o.ville || e.ville, ...(e.lat && e.lon ? { lat: e.lat, lon: e.lon } : {}) });
   }
 }
 
@@ -99,6 +106,7 @@ function appliquerAnalyse(o, a) {
   if (s.front.length + s.back.length + s.outils.length) for (const c of ['front', 'back', 'outils']) if (!o.modifies.includes(c)) o[c] = s[c];
   if (a.contrat !== 'Inconnu') mettre('contrat', a.contrat);
   mettre('experience', String(a.experience ?? '').slice(0, 40));
+  mettre('salaire', String(a.salaire ?? '').slice(0, 80));
   if (!o.entreprise) mettre('entreprise', String(a.entreprise ?? '').slice(0, 100));
   if (!o.ville) mettre('ville', String(a.ville ?? '').slice(0, 80));
   if (o.titre === 'Sans intitulé') mettre('titre', String(a.titre ?? '').slice(0, 150));
@@ -240,6 +248,42 @@ async function parcourir(source, carnet, reglages, { finAvant, avancer }) {
   return ligne;
 }
 
+/** Range les offres des mails déposés. Un mail reste en attente tant qu'il n'a pas été lu en entier. */
+async function parcourirMails(carnet, reglages, { finAvant, avancer }) {
+  const mails = await mailsEnAttente();
+  if (!mails.length) return null;
+  const ligne = { nom: 'Mails', trouvees: 0, nouvelles: 0, erreur: '', incomplete: false };
+  try {
+    for (const [i, { id, contenu }] of mails.entries()) {
+      if (Date.now() > finAvant) { ligne.incomplete = true; break; }
+      await avancer(`Lecture des mails : ${i} sur ${mails.length}`);
+      if (i && iaPrete(reglages) && reglages.iaFournisseur !== 'ollama') await pause(PAUSE_IA);
+      const offres = await offresDuMail(reglages, contenu, finAvant);
+      await carnet.recharger();
+      ligne.trouvees += offres.length;
+      const connues = new Map(carnet.offres.flatMap((o) => o.publications.map((p) => [p.cle, o])));
+      for (const { ia, ...brute } of offres) {
+        const [p] = brute.publications;
+        if (connues.has(p.cle)) continue;
+        const o = preparer(brute);
+        await situer(o);
+        o.ia = ia; // déjà triée par l'IA à la lecture du mail
+        o.aAnnoncer = true;
+        const r = inserer(carnet, o);
+        if (r.nouvelle) ligne.nouvelles++;
+        connues.set(p.cle, r.offre);
+      }
+      await carnet.enregistrer();
+      await oublierMail(id);
+    }
+  } catch (e) {
+    ligne.erreur = direErreur(e);
+    if (!(e instanceof QuotaAtteint)) console.error('Mails :', e.message);
+  }
+  await noterLecture({ nouvelles: ligne.nouvelles, erreur: ligne.erreur });
+  return ligne;
+}
+
 /** Une notification pour toutes les nouvelles. Celles que l'IA n'a pas encore triées attendent la suite. */
 async function annoncer(carnet, reglages, bilan) {
   const triees = !iaPrete(reglages) || bilan.erreurIA;
@@ -264,6 +308,11 @@ export async function collecter() {
     const bilan = { sources: suiteIA ? avant.sources : [], nouvelles: suiteIA ? avant.nouvelles : 0, erreurIA: '', reste: '' };
     const carnet = await Carnet.charger();
     if (!suiteIA) {
+      const mails = await parcourirMails(carnet, reglages, { finAvant, avancer });
+      if (mails) {
+        bilan.sources.push(mails);
+        bilan.nouvelles += mails.nouvelles;
+      }
       if (societesPretes(reglages.cles)) await avancer('Recherche sur La Bonne Boite');
       await actualiserSocietes(reglages);
       for (const source of SOURCES.filter((s) => s.prete(reglages.cles))) {

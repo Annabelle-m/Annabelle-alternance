@@ -44,7 +44,7 @@ globalThis.fetch = async (u, o = {}) => {
       return rep({ features: [{ geometry: { coordinates: [lon, lat] }, properties: { label: q, score: 0.9, citycode: '33318', city: 'Ville', postcode: '33000' } }] });
     }
     case 'recherche-entreprises.api.gouv.fr':
-      return rep({ results: /Labo Fictif/.test(url.searchParams.get('q')) ? [{ nom_complet: 'LABO FICTIF', nom_raison_sociale: 'LABO FICTIF', siege: { adresse: '3 RUE FICTIVE 33600 PESSAC', libelle_commune: 'PESSAC', latitude: '44.80', longitude: '-0.62' }, matching_etablissements: [] }] : [] });
+      return rep({ results: /Labo Fictif/.test(url.searchParams.get('q')) ? [{ nom_complet: 'LABO FICTIF', nom_raison_sociale: 'LABO FICTIF', siege: { adresse: '3 RUE FICTIVE 33600 PESSAC', libelle_commune: 'PESSAC', latitude: '44.80', longitude: '-0.62' }, matching_etablissements: [], nombre_etablissements_ouverts: 1, activite_principale: '62.01Z', section_activite_principale: 'J', tranche_effectif_salarie: '12' }] : [] });
     case 'generativelanguage.googleapis.com': {
       const consigne = JSON.parse(o.body).contents[0].parts[0].text;
       const valeur = reponseGemini.valeur?.(consigne);

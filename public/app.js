@@ -417,6 +417,7 @@ function dessinerFiche(o) {
   const textes = new Map();
   for (const p of o.publications) textes.set(p.texte, [...(textes.get(p.texte) ?? []), p]);
   const separable = o.publications.length > 1;
+  const incomplete = o.publications.every((p) => p.partiel || !p.texte);
   const ligne = (t, v) => (v ? `<dt>${t}</dt><dd>${esc(v)}</dd>` : '');
   const champ = (nom, titre) => `<label class="champ"><span>${titre}</span><input name="${nom}" value="${esc(o[nom])}"></label>`;
   fiche.innerHTML = `<div class="dedans">
@@ -425,10 +426,20 @@ function dessinerFiche(o) {
       <button data-nonlue>Marquer comme non lue</button>
       ${o.statut === 'active' ? '<button data-oter>Supprimer</button>' : '<button data-remettre>Remettre dans le tableau</button>'}
     </div>
+    ${incomplete ? `<form id="completer">
+      <h2>Compléter depuis l'annonce</h2>
+      <p>Ouvre l'annonce, copie tout son texte et colle-le ici. Le contrat, le salaire, la stack et le contact se remplissent s'ils y figurent.</p>
+      ${o.publications.filter((p) => p.url).map((p) => `<p class="lienannonce"><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Ouvrir sur ${esc(p.site)}</a><button type="button" data-copier="${esc(p.url)}">Copier le lien</button></p>`).join('')}
+      <label class="champ"><span>Texte complet</span><textarea name="texte" rows="5" required></textarea></label>
+      <button class="fort">Remplir la fiche</button>
+    </form>` : ''}
     <dl>
       ${ligne('Adresse', o.adresse || o.ville)}
       ${ligne('Distance', o.km === null ? '' : `${nf.format(o.km)} km à vol d'oiseau`)}
+      ${ligne('Secteur', o.secteur)}
+      ${ligne('Taille', o.effectif)}
       ${ligne('Contrat', o.contrat)}
+      ${ligne('Salaire', o.salaire)}
       ${ligne('Expérience', o.experience)}
       ${ligne('Contact', o.contact)}
       ${ligne('Frontend', o.front.join(', '))}
@@ -442,7 +453,7 @@ function dessinerFiche(o) {
         ${champ('adresse', 'Adresse')}
         <div class="duo">${champ('experience', 'Expérience')}
         <label class="champ"><span>Contrat</span><select name="contrat"><option value="">Non précisé</option>${['Alternance', 'Stage', 'CDI', 'CDD', 'Autre'].map((c) => `<option${c === o.contrat ? ' selected' : ''}>${c}</option>`).join('')}</select></label></div>
-        ${champ('contact', 'Contact')}
+        <div class="duo">${champ('salaire', 'Salaire')}${champ('contact', 'Contact')}</div>
         <label class="champ"><span>Note personnelle</span><textarea name="note" rows="3">${esc(o.note)}</textarea></label>
         <button class="fort">Enregistrer</button>
       </form>
@@ -450,9 +461,7 @@ function dessinerFiche(o) {
     ${o.note ? `<div class="annonce"><h2>Ma note</h2><div class="texte">${esc(o.note)}</div></div>` : ''}
     ${[...textes].map(([texte, pubs]) => `<div class="annonce"><h2>Texte de l'annonce</h2>
       <p>${pubs.map((p) => `${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.site)}</a>` : esc(p.site)}${p.date ? `, ${jour(p.date)}` : ''}${separable ? ` <button class="lien" data-separer="${esc(p.cle)}">Ce n'est pas la même offre</button>` : ''}`).join('<br>')}</p>
-      <div class="texte">${esc(texte) || 'Texte non fourni.'}</div>
-      ${pubs.some((p) => p.partiel) ? '<p class="aide" style="margin-top:12px">Ce site ne donne qu\'un extrait. Ouvre l\'annonce et colle son texte ici pour le garder.</p>' : ''}</div>`).join('')}
-    ${o.publications.some((p) => p.partiel || !p.texte) ? '<form id="completer"><label class="champ"><span>Texte complet</span><textarea name="texte" rows="5" required></textarea></label><button>Enregistrer le texte</button></form>' : ''}
+      <div class="texte">${esc(texte) || 'Texte non fourni.'}</div></div>`).join('')}
   </div>`;
   const relire = async () => dessinerFiche(await api(`offres/${o.id}`));
   $('[data-fermer]', fiche).onclick = () => fiche.close();
@@ -473,13 +482,16 @@ function dessinerFiche(o) {
   };
   $('#completer', fiche)?.addEventListener('submit', essayer(async (e) => {
     e.preventDefault();
-    $('button', e.target).disabled = true;
+    const envoi = $('.fort', e.target);
+    envoi.disabled = true;
+    envoi.textContent = 'Lecture en cours…';
     try {
       remplacer(await api(`offres/${o.id}/texte`, 'POST', { texte: e.target.texte.value }));
       dessiner();
       await relire();
-    } finally { const b = $('#completer button', fiche); if (b) b.disabled = false; }
+    } finally { envoi.disabled = false; envoi.textContent = 'Remplir la fiche'; }
   }));
+  for (const b of $$('[data-copier]', fiche)) b.onclick = essayer(async () => { await navigator.clipboard.writeText(b.dataset.copier); dire('Lien copié.'); });
 }
 fiche.addEventListener('click', (e) => { if (e.target === fiche) fiche.close(); });
 
@@ -721,12 +733,12 @@ function dessinerReglages() {
       <label class="champ"><span>Métiers recherchés, un par ligne</span><textarea name="mots" rows="6">${esc(r.mots.join('\n'))}</textarea></label>
     </fieldset>
     <fieldset><legend>Sources automatiques</legend>
-      <p class="aide">Toutes gratuites. Pour des annonces, commence par Adzuna ou La bonne alternance.</p>
+      <p class="aide">Toutes gratuites.</p>
       <p><a href="https://francetravail.io" target="_blank" rel="noopener">France Travail</a> : crée un compte, une application, puis ajoute-lui l'API « La Bonne Boite » pour remplir l'onglet Sociétés. Ses offres d'emploi, elles, sont réservées aux organismes qui ont un SIRET.</p>
       <div class="duo">${cle('francetravailId', 'Identifiant client')}${cle('francetravailSecret', 'Clé secrète')}</div>
       <p><a href="https://api.apprentissage.beta.gouv.fr" target="_blank" rel="noopener">La bonne alternance</a> : crée un compte, puis un jeton d'accès de production.</p>
       ${cle('labonnealternance', "Jeton d'accès")}
-      <p><a href="https://developer.adzuna.com" target="_blank" rel="noopener">Adzuna</a> : agrégateur, donne seulement un extrait du texte.</p>
+      <p><a href="https://developer.adzuna.com" target="_blank" rel="noopener">Adzuna</a> : agrégateur, donne seulement un extrait du texte. L'inscription peut demander une carte bancaire.</p>
       <div class="duo">${cle('adzunaId', 'Application ID')}${cle('adzunaCle', 'Application Key')}</div>
     </fieldset>
     <fieldset><legend>IA</legend>
@@ -739,6 +751,15 @@ function dessinerReglages() {
     </fieldset>
     <button class="fort">Enregistrer</button>
   </form>
+  <fieldset><legend>Offres reçues par mail</legend>
+    <p>Un petit script, dans ton compte Google, envoie ici les mails du libellé Gmail « annabelle-alternance ». L'application en tire le poste, la société, la ville et le lien. Elle n'ouvre jamais les liens.</p>
+    <ol>
+      <li><button type="button" id="copier-script">Copier le script</button></li>
+      <li>Ouvre <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">un nouveau projet Google Apps Script</a>, efface ce qui s'y trouve et colle le script.</li>
+      <li>Choisis la fonction « installer », clique sur Exécuter et accepte l'autorisation.</li>
+    </ol>
+    <p class="aide">L'autorisation demandée par Google porte sur toute la boîte mail. Le script, lui, ne lit que ce libellé. Il contient un jeton personnel : ne le partage pas.</p>
+    <p class="aide" id="etat-mails"></p></fieldset>
   <fieldset><legend>Connexions</legend><p>Vérifie que chaque service répond avec les clés enregistrées.</p>
     <button id="tester">Tester les connexions</button><ul id="connexions"></ul></fieldset>
   <fieldset><legend>Notifications</legend><div id="push"></div></fieldset>
@@ -760,6 +781,14 @@ function dessinerReglages() {
   });
   $('#sortir').onclick = essayer(async () => { await arreterPush().catch(() => {}); await api('session', 'DELETE'); location.reload(); });
   dessinerPush();
+  api('mails').then((m) => {
+    $('#etat-mails').textContent = m.recus ? `Mails reçus : ${m.recus}, dont ${m.attente} à lire.${m.bilan?.erreur ? ` ${m.bilan.erreur}` : ''}` : 'Aucun mail reçu pour le moment.';
+    $('#copier-script').onclick = essayer(async () => {
+      const script = await (await fetch('script-gmail.txt')).text();
+      await navigator.clipboard.writeText(script.replace('__ADRESSE__', location.origin).replace('__JETON__', m.jeton));
+      dire('Script copié.');
+    });
+  }).catch((e) => dire(e.message));
   $('#tester').onclick = essayer(async (e) => {
     const b = e.target;
     b.disabled = true;

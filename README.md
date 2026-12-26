@@ -21,6 +21,9 @@ L'application interroge plusieurs sources d'offres, regroupe les doublons, rempl
 - **Doublons** : une offre publiée sur plusieurs sites garde une seule ligne.
 - **Suppression durable** : une annonce supprimée ne revient pas à la recherche suivante.
 - **Texte archivé** : le texte de l'annonce reste lisible après son retrait du site, en entier ou en extrait selon la source.
+- **Offres reçues par mail** : un script Gmail envoie les alertes d'un seul libellé. L'IA en tire le poste, la société, la ville et le lien.
+- **Fiche à compléter** : il suffit de coller le texte de l'annonce pour remplir le contrat, le salaire, la stack et le contact.
+- **Annuaire des entreprises** : adresse, secteur et taille de la société, quand son nom correspond exactement.
 - **Favoris** : pour les sites sans collecte automatique, un bouton de navigateur copie l'annonce ouverte dans le tableau.
 - **Téléphone** : application installable, avec notifications push.
 - **Export** : fichier CSV pour Excel ou Numbers.
@@ -114,6 +117,7 @@ npm test
 
 ## Données personnelles
 
+- Le script Gmail ne lit que le libellé « annabelle-alternance ». Une fois lu, le contenu d'un mail est effacé de la base : seul son identifiant reste. Les liens ne sont jamais ouverts.
 - La base contient les clés des services : elle ne doit pas être partagée.
-- Avec Gemini gratuit, Google peut utiliser les textes reçus pour améliorer ses produits. Seules les annonces sont envoyées, jamais l'adresse personnelle ni les notes.
+- Avec Gemini gratuit, Google peut utiliser les textes reçus pour améliorer ses produits. Seuls les annonces et les mails de ce libellé sont envoyés, jamais l'adresse personnelle ni les notes.
 - En local, [Ollama](https://ollama.com) permet de garder l'analyse par IA sur l'ordinateur.

@@ -21,6 +21,9 @@ The app queries several job sources, merges duplicates, fills in the columns (co
 - **Duplicates**: an ad published on several sites keeps a single row.
 - **Lasting deletion**: a deleted ad does not come back with the next search.
 - **Archived text**: the ad's text stays readable after the site removes it, in full or as an excerpt depending on the source.
+- **Ads received by email**: a Gmail script sends the alerts of a single label. The AI extracts the position, company, town and link.
+- **Completing an ad**: pasting its text fills in the contract, salary, stack and contact.
+- **Company directory**: address, sector and size of the company, when its name matches exactly.
 - **Favourites**: for sites without automatic collection, a bookmarklet copies the open ad into the table.
 - **Phone**: installable app with push notifications.
 - **Export**: CSV file for Excel or Numbers.
@@ -114,6 +117,7 @@ npm test
 
 ## Personal data
 
+- The Gmail script only reads the "annabelle-alternance" label. Once read, an email's content is erased from the database: only its identifier remains. Links are never opened.
 - The database holds the service keys, so it must not be shared.
-- With the free Gemini tier, Google may use the texts it receives to improve its products. Only the ads are sent, never the personal address or notes.
+- With the free Gemini tier, Google may use the texts it receives to improve its products. Only the ads and the emails of this label are sent, never the personal address or notes.
 - Locally, [Ollama](https://ollama.com) keeps the AI analysis on the computer.

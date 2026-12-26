@@ -1,9 +1,9 @@
 // Toutes les adresses /api, communes à l'ordinateur et à la version en ligne.
 import * as acces from './acces.js';
 import { Carnet, ecrireReglages, lireReglages, lireValeur, listerOffres } from './base.js';
-import { ajouter, collecter, lireEtat, preparer, relire, sourcesPretes, tester } from './collecte.js';
+import { ajouter, changerTexte, collecter, lireEtat, preparer, sourcesPretes, tester } from './collecte.js';
 import { ETATS, listerSocietes, marquerSociete } from './societes.js';
-import { CONTRATS, trouverContact, trouverContrat, trouverExperience, trouverStack } from './extraction.js';
+import { CONTRATS } from './extraction.js';
 import { distanceKm, geocoder } from './geo.js';
 import { iaPrete } from './ia.js';
 import { deposerMails, etatMails, jetonMails, jetonMailsJuste, mailsInconnus } from './mails.js';
@@ -26,6 +26,7 @@ function resumer(o, reglages) {
     pasDoublonDe: undefined,
     doutes: undefined,
     aAnnoncer: undefined,
+    avantTexte: undefined,
     km: km === null ? null : Math.round(km * 10) / 10,
     publications: o.publications.map((p) => ({ cle: p.cle, site: p.site, url: lienSur(p.url), date: p.date, partiel: Boolean(p.partiel) })),
   };
@@ -206,19 +207,11 @@ async function api(req, res, chemin) {
     case 'PATCH offres/:id': return vue(await modifier(id, await corpsJson(req)));
     case 'POST offres/:id/separer': return vue(await separer(id, (await corpsJson(req)).cle));
     case 'POST offres/:id/texte': {
-      const [carnet, o] = await ouvrirOffre(id);
-      const texte = enTexte((await corpsJson(req)).texte).slice(0, 30000);
+      const c = await corpsJson(req);
+      const texte = enTexte(c.texte).slice(0, 30000);
       if (texte.length < 40) throw new Refus(400, 'Colle le texte complet de l’annonce.');
-      const p = o.publications.find((x) => x.partiel) ?? o.publications[0];
-      Object.assign(p, { texte, partiel: false });
-      const s = trouverStack(`${o.titre}\n${texte}`);
-      for (const c of ['front', 'back', 'outils']) o[c] = [...new Set([...o[c], ...s[c]])];
-      o.contact ||= trouverContact(texte);
-      o.contrat ||= trouverContrat(o.titre, texte);
-      o.experience ||= trouverExperience(texte);
-      o.ia = false;
-      o.manuelle = true; // choisie à la main : l'IA ne l'écarte plus
-      await relire(carnet, o.id);
+      const [carnet, o] = await ouvrirOffre(id);
+      await changerTexte(carnet, o, { texte, cle: c.cle, lire: c.lire !== false });
       return vue(o);
     }
     case 'POST offres': {

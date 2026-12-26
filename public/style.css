@@ -193,6 +193,9 @@ dt { color: var(--gris); } dd { margin: 0; overflow-wrap: anywhere; }
 .lienannonce { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
 #reglages ol { margin: 0 0 14px; padding-left: 20px; }
 #reglages li + li { margin-top: 10px; }
+.annonce > button { margin-top: 12px; }
+.retoucher textarea { max-width: 68ch; }
+.retoucher button { margin: 0 6px 8px 0; }
 .texte { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 68ch; font-size: 16px; }
 details summary { cursor: pointer; margin-bottom: 12px; font-weight: 550; }
 .erreur { color: var(--alerte); }

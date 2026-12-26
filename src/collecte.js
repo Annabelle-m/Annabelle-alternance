@@ -28,7 +28,8 @@ const DUREE_MAX = process.env.VERCEL ? 215000 : Infinity;
 const BAIL = 180000;
 
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const texteDe = (o) => o.publications.reduce((m, p) => (p.texte.length > m.length ? p.texte : m), '');
+/** Le texte corrigé à la main passe avant les autres, sinon le plus long. */
+const texteDe = (o) => o.publications.find((p) => p.corrige)?.texte ?? o.publications.reduce((m, p) => (p.texte.length > m.length ? p.texte : m), '');
 const nombre = (x) => (x === null || x === '' || !Number.isFinite(Number(x)) ? null : Number(x));
 
 // Un même site s'écrit différemment selon la source (« HELLOWORK », « Hellowork »).
@@ -124,7 +125,7 @@ async function passerIA(carnet, reglages, { ids = null, finAvant = Infinity, ava
   const parLot = ollama ? 1 : 6;
   const attendre = () => pause(ollama ? 0 : PAUSE_IA);
 
-  const aLire = carnet.offres.filter((o) => !o.ia && o.statut === 'active' && (!ids || ids.includes(o.id)));
+  const aLire = carnet.offres.filter((o) => !o.ia && (ids ? ids.includes(o.id) && o.statut !== 'supprimee' : o.statut === 'active'));
   for (let i = 0; i < aLire.length; i += parLot) {
     if (Date.now() > finAvant) return false;
     await avancer(`Lecture par l'IA : ${i} sur ${aLire.length}`);
@@ -362,6 +363,34 @@ export async function relire(carnet, id) {
     console.error('IA :', e.message);
   }
   await carnet.enregistrer();
+}
+
+const LUS_DU_TEXTE = ['contrat', 'experience', 'salaire', 'contact', 'front', 'back', 'outils'];
+
+/** Enregistre le texte collé ou corrigé à la main et, sur demande, refait la lecture. Les champs corrigés à la main ne bougent pas. */
+export async function changerTexte(carnet, o, { texte, cle, lire }) {
+  const p = o.publications.find((x) => x.cle === cle) ?? o.publications.find((x) => x.partiel) ?? o.publications[0];
+  const { texte: ancien, partiel } = p;
+  for (const x of o.publications) {
+    x.corrige = false;
+    if (x === p || (ancien && x.texte === ancien)) Object.assign(x, { texte, partiel: false });
+  }
+  p.corrige = true;
+  o.manuelle = true; // choisie à la main : l'IA ne l'écarte plus
+  if (!lire) return carnet.enregistrer();
+
+  // On repart des valeurs d'avant la première lecture : ce qui a été retiré du texte disparaît aussi de la fiche.
+  const libres = LUS_DU_TEXTE.filter((c) => !o.modifies.includes(c));
+  const venuDuTexte = (v) => ancien && !partiel && (Array.isArray(v) || ancien.includes(v));
+  o.avantTexte ??= Object.fromEntries(LUS_DU_TEXTE.map((c) => [c, venuDuTexte(o[c]) ? (Array.isArray(o[c]) ? [] : '') : o[c]]));
+  for (const c of libres) o[c] = o.avantTexte[c];
+  const s = trouverStack(`${o.titre}\n${texte}`);
+  for (const c of ['front', 'back', 'outils']) o[c] = [...new Set([...o[c], ...s[c]])];
+  if (libres.includes('contact')) o.contact ||= trouverContact(texte);
+  if (libres.includes('contrat')) o.contrat ||= trouverContrat(o.titre, texte);
+  if (libres.includes('experience')) o.experience ||= trouverExperience(texte);
+  o.ia = false;
+  await relire(carnet, o.id);
 }
 
 /** Annonce envoyée depuis le navigateur (favori) ou collée à la main. */

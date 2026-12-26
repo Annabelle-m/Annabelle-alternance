@@ -475,9 +475,19 @@ function dessinerFiche(o) {
     ${o.note ? `<div class="annonce"><h2>Ma note</h2><div class="texte">${esc(o.note)}</div></div>` : ''}
     ${[...textes].map(([texte, pubs]) => `<div class="annonce"><h2>Texte de l'annonce</h2>
       <p>${pubs.map((p) => `${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.site)}</a>` : esc(p.site)}${p.date ? `, ${jour(p.date)}` : ''}${separable ? ` <button class="lien" data-separer="${esc(p.cle)}">Ce n'est pas la même offre</button>` : ''}`).join('<br>')}</p>
-      <div class="texte">${esc(texte) || 'Texte non fourni.'}</div></div>`).join('')}
+      <div class="texte">${esc(texte) || 'Texte non fourni.'}</div>
+      ${texte && !incomplete ? `<button data-retoucher="${esc(pubs[0].cle)}">Modifier le texte</button>` : ''}</div>`).join('')}
   </div>`;
   const relire = async () => dessinerFiche(await api(`offres/${o.id}`));
+  const envoyerTexte = async (corps) => {
+    const r = await api(`offres/${o.id}/texte`, 'POST', corps);
+    remplacer(r);
+    dessiner();
+    await relire();
+    if (corps.lire === false || !d.iaPrete) dire('Texte enregistré.');
+    else if (r.ia) dire("Texte enregistré et lu par l'IA.");
+    else dire("Texte enregistré. L'IA n'a pas pu le lire maintenant, elle réessaiera à la prochaine recherche.");
+  };
   $('[data-fermer]', fiche).onclick = () => fiche.close();
   $('[data-nonlue]', fiche).onclick = () => { modifier(o.id, { lu: false }); fiche.close(); };
   $('[data-oter]', fiche)?.addEventListener('click', () => { fiche.close(); supprimer(o.id); });
@@ -498,12 +508,31 @@ function dessinerFiche(o) {
     e.preventDefault();
     const envoi = $('.fort', e.target);
     const rendre = occuper(envoi, 'Lecture en cours');
-    try {
-      remplacer(await api(`offres/${o.id}/texte`, 'POST', { texte: e.target.texte.value }));
-      dessiner();
-      await relire();
-    } finally { rendre(); }
+    try { await envoyerTexte({ texte: e.target.texte.value }); } finally { rendre(); }
   }));
+  for (const b of $$('[data-retoucher]', fiche)) {
+    b.onclick = () => {
+      const bloc = b.closest('.annonce');
+      const zone = $('.texte', bloc);
+      const form = document.createElement('form');
+      form.className = 'retoucher';
+      form.innerHTML = `<label class="champ"><span>Texte à corriger</span><textarea name="texte" rows="14" required></textarea></label>
+        <p class="aide">La nouvelle lecture ne touche pas aux champs que tu as corrigés toi-même.</p>
+        <button class="fort" value="lire">Enregistrer et relire</button> <button value="garder">Enregistrer seulement</button> <button type="button" data-annuler>Annuler</button>`;
+      form.texte.value = zone.textContent;
+      zone.hidden = b.hidden = true;
+      bloc.append(form);
+      form.texte.focus({ preventScroll: true });
+      form.scrollIntoView({ block: 'start' });
+      $('[data-annuler]', form).onclick = () => { form.replaceWith(); zone.hidden = b.hidden = false; };
+      form.onsubmit = essayer(async (e) => {
+        e.preventDefault();
+        const lire = e.submitter?.value !== 'garder';
+        const rendre = occuper(e.submitter ?? $('.fort', form), lire ? 'Lecture en cours' : 'Enregistrement');
+        try { await envoyerTexte({ texte: form.texte.value, cle: b.dataset.retoucher, lire }); } finally { rendre(); }
+      });
+    };
+  }
   for (const b of $$('[data-copier]', fiche)) b.onclick = essayer(async () => { await navigator.clipboard.writeText(b.dataset.copier); dire('Lien copié.'); });
 }
 fiche.addEventListener('click', (e) => { if (e.target === fiche) fiche.close(); });

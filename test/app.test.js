@@ -15,7 +15,7 @@ const { traiter } = await import('../src/app.js');
 const { abonner, composer, envoyer } = await import('../src/notifications.js');
 const { listerSocietes, marquerSociete } = await import('../src/societes.js');
 const { deposerMails, etatMails, jetonMails, lienPropre, lireMail } = await import('../src/mails.js');
-const { ajouter, collecter, tester } = await import('../src/collecte.js');
+const { ajouter, changerTexte, collecter, tester } = await import('../src/collecte.js');
 const { trouverContact, trouverContrat, trouverExperience, trouverStack, rangerStack, semblePertinent } = await import('../src/extraction.js');
 const { comparer } = await import('../src/doublons.js');
 const { distanceKm } = await import('../src/geo.js');
@@ -164,6 +164,38 @@ test('Gemini gratuit épuisé : les clés personnelles prennent le relais, dans 
 
   reponsesIA.claude = () => new Response(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low' } }), { status: 400, headers: { 'content-type': 'application/json' } });
   assert.match((await passage()).erreurIA, /OpenAI, ta clé : crédit épuisé ; Claude, ta clé : crédit épuisé/);
+});
+
+test('le texte collé se corrige et se relit sans perdre les corrections à la main', async () => {
+  await cles({ gemini: 'g' });
+  const lus = [];
+  reponseGemini.valeur = (c) => {
+    if (c.includes('=== PAIRE')) return [];
+    lus.push(c);
+    return trier(c).map((a) => ({ ...a, contrat: 'CDI', salaire: /35 k€/.test(c) ? '35 k€' : '', experience: '2 ans', back: /Java, 35/.test(c) ? ['Java'] : [] }));
+  };
+  const suite = ' Une annonce fictive assez longue pour être acceptée par le contrôle.';
+  const { offre: { id } } = await ajouter({ titre: 'Développeur', entreprise: 'Fictive', lieu: 'Pessac', texte: '', url: 'https://a.fr/9' });
+  const envoyer = async (texte, lire = true) => {
+    const c = await Carnet.charger(id);
+    await changerTexte(c, c.offres[0], { texte: texte + suite, lire });
+    return (await Carnet.charger(id)).offres[0];
+  };
+  let o = await envoyer('Java, 35 k€. Contact : rh@fictive.fr.');
+  assert.deepEqual([o.salaire, o.back, o.contact, o.experience], ['35 k€', ['Java'], 'rh@fictive.fr', '2 ans']);
+  const c = await Carnet.charger(id);
+  Object.assign(c.offres[0], { experience: 'Débutant accepté', modifies: ['experience'] });
+  await c.enregistrer();
+
+  const avant = lus.length;
+  o = await envoyer('Python.', false);
+  assert.equal(lus.length, avant, 'enregistrer seulement n’appelle pas l’IA');
+  assert.ok(o.publications[0].texte.startsWith('Python.'));
+  assert.equal(o.salaire, '35 k€');
+
+  o = await envoyer('Python.');
+  assert.ok(lus.at(-1).includes('Python.') && !lus.at(-1).includes('Java, 35'));
+  assert.deepEqual([o.salaire, o.back, o.contact, o.experience, o.statut], ['', ['Python'], '', 'Débutant accepté', 'active']);
 });
 
 test('deux postes différents de la même société gardent chacun leur ligne', async () => {

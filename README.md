@@ -54,6 +54,9 @@ Les clés se collent dans l'onglet Réglages. Elles sont gardées dans la base d
 | France Travail, La Bonne Boite | Des sociétés à contacter, sans annonce | [francetravail.io](https://francetravail.io) : une application, avec l'API « La Bonne Boite » |
 | France Travail, Offres d'emploi | Ses offres et celles de ses partenaires | Accès restreint, demande avec un SIRET sur [francetravail.io](https://francetravail.io) |
 | Gemini, facultatif | Le tri par IA, les colonnes et les doublons douteux | [Google AI Studio](https://aistudio.google.com/apikey) |
+| Gemini, OpenAI ou Claude, clé personnelle facultative | Le relais quand Gemini gratuit est épuisé. **Peut être facturé** par le service | [Google AI Studio](https://aistudio.google.com/apikey), [OpenAI](https://platform.openai.com/api-keys), [Claude](https://platform.claude.com/settings/keys) |
+
+Sans clé personnelle, l'application attend le passage suivant et ne dépense rien. Chez Google, la limite est commune à toutes les clés d'un même projet : la clé personnelle doit venir d'un autre projet.
 
 **Tester les connexions**, dans les Réglages, indique quels services répondent et pourquoi un accès est refusé. Les adresses (Géoplateforme) et l'annuaire des entreprises fonctionnent sans clé.
 
@@ -119,5 +122,5 @@ npm test
 
 - Le script Gmail ne lit que le libellé « annabelle-alternance ». Une fois lu, le contenu d'un mail est effacé de la base : seul son identifiant reste. Les liens ne sont jamais ouverts.
 - La base contient les clés des services : elle ne doit pas être partagée.
-- Avec Gemini gratuit, Google peut utiliser les textes reçus pour améliorer ses produits. Seuls les annonces et les mails de ce libellé sont envoyés, jamais l'adresse personnelle ni les notes.
+- Avec Gemini gratuit, Google peut utiliser les textes reçus pour améliorer ses produits. Avec une clé personnelle, les mêmes textes partent aussi chez le service choisi. Seuls les annonces et les mails de ce libellé sont envoyés, jamais l'adresse personnelle ni les notes.
 - En local, [Ollama](https://ollama.com) permet de garder l'analyse par IA sur l'ordinateur.

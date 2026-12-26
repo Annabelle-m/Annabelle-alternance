@@ -20,6 +20,7 @@ export const boites = [
 ];
 export const erreurFT = { valeur: null };
 export const reponseGemini = { valeur: null };
+export const reponsesIA = {}; // openai, claude : consigne => tableau ou Response
 const rep = (corps, status = 200) => new Response(status === 204 ? null : JSON.stringify(corps), { status });
 
 globalThis.fetch = async (u, o = {}) => {
@@ -47,9 +48,20 @@ globalThis.fetch = async (u, o = {}) => {
       return rep({ results: /Labo Fictif/.test(url.searchParams.get('q')) ? [{ nom_complet: 'LABO FICTIF', nom_raison_sociale: 'LABO FICTIF', siege: { adresse: '3 RUE FICTIVE 33600 PESSAC', libelle_commune: 'PESSAC', latitude: '44.80', longitude: '-0.62' }, matching_etablissements: [], nombre_etablissements_ouverts: 1, activite_principale: '62.01Z', section_activite_principale: 'J', tranche_effectif_salarie: '12' }] : [] });
     case 'generativelanguage.googleapis.com': {
       const consigne = JSON.parse(o.body).contents[0].parts[0].text;
-      const valeur = reponseGemini.valeur?.(consigne);
+      const valeur = reponseGemini.valeur?.(consigne, o.headers['x-goog-api-key']);
       if (valeur instanceof Response) return valeur;
       return rep({ candidates: [{ content: { parts: [{ text: JSON.stringify(valeur ?? []) }] } }] });
+    }
+    case 'api.openai.com': {
+      if (!o.body) return rep({ id: 'gpt-6-luna' });
+      const valeur = reponsesIA.openai?.(JSON.parse(o.body).messages[0].content) ?? [];
+      return valeur instanceof Response ? valeur : rep({ choices: [{ message: { content: JSON.stringify({ liste: valeur }) } }] });
+    }
+    case 'api.anthropic.com': {
+      const json = (corps, status = 200) => new Response(JSON.stringify(corps), { status, headers: { 'content-type': 'application/json' } });
+      if (!o.body) return json({ type: 'model', id: 'claude-haiku-5-5' });
+      const valeur = reponsesIA.claude?.(JSON.parse(o.body).messages[0].content) ?? [];
+      return valeur instanceof Response ? valeur : json({ type: 'message', role: 'assistant', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ liste: valeur }) }] });
     }
     case 'push.exemple': return new Response(null, { status: url.pathname === '/parti' ? 410 : 201 });
     default: throw new Error(`Appel réseau inattendu : ${url.host}`);

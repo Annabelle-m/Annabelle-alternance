@@ -156,6 +156,9 @@ legend + * { clear: both; }
 .secret svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .secret input[type="text"] + button .barre { display: none; }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+#reglages h3 { font-size: 16px; margin: 22px 0 4px; }
+#reglages h3 + .aide { margin-bottom: 10px; }
+.retirer { margin: -4px 0 14px; }
 .favori { display: inline-block; border: 2px dashed var(--accent); border-radius: 10px; padding: 8px 16px; cursor: grab; text-decoration: none; font-weight: 600; }
 #push .aide { margin-top: 14px; }
 #connexions { list-style: none; padding: 0; margin: 14px 0 0; }

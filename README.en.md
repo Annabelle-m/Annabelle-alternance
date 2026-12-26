@@ -54,6 +54,9 @@ Paste the keys in the Réglages tab. They are stored in the database, never in t
 | France Travail, La Bonne Boite | Companies to contact, without ads | [francetravail.io](https://francetravail.io): an application with the "La Bonne Boite" API |
 | France Travail, Offres d'emploi | Its own ads and its partners' ads | Restricted access, requested with a SIRET (French business number) on [francetravail.io](https://francetravail.io) |
 | Gemini, optional | AI sorting, column filling and unclear duplicates | [Google AI Studio](https://aistudio.google.com/apikey) |
+| Gemini, OpenAI or Claude, optional personal key | Takes over when free Gemini runs out. **The service may bill it** | [Google AI Studio](https://aistudio.google.com/apikey), [OpenAI](https://platform.openai.com/api-keys), [Claude](https://platform.claude.com/settings/keys) |
+
+Without a personal key, the app waits for the next run and spends nothing. Google shares its limit between all keys of a project, so the personal key must come from another project.
 
 **Tester les connexions** (test connections), in the settings, shows which services respond and why access is refused. Address lookup (Géoplateforme) and the French company directory work without a key.
 
@@ -119,5 +122,5 @@ npm test
 
 - The Gmail script only reads the "annabelle-alternance" label. Once read, an email's content is erased from the database: only its identifier remains. Links are never opened.
 - The database holds the service keys, so it must not be shared.
-- With the free Gemini tier, Google may use the texts it receives to improve its products. Only the ads and the emails of this label are sent, never the personal address or notes.
+- With the free Gemini tier, Google may use the texts it receives to improve its products. With a personal key, the same texts also go to the chosen service. Only the ads and the emails of this label are sent, never the personal address or notes.
 - Locally, [Ollama](https://ollama.com) keeps the AI analysis on the computer.

@@ -61,11 +61,16 @@ const REGLAGES = {
   intervalleHeures: 6,
   iaFournisseur: 'gemini',
   iaModeleGemini: 'gemini-3.5-flash-lite',
+  iaModeleClaude: 'claude-haiku-5-5',
+  iaModeleOpenai: 'gpt-6-luna',
   iaModeleOllama: 'mistral',
   liens: [], // sites ajoutés à la main dans les favoris
   liensRetires: [], // sites proposés d'office, puis retirés
 };
-const CLES = { francetravailId: '', francetravailSecret: '', labonnealternance: '', adzunaId: '', adzunaCle: '', gemini: '' };
+const CLES = {
+  francetravailId: '', francetravailSecret: '', labonnealternance: '', adzunaId: '', adzunaCle: '', gemini: '',
+  geminiPerso: '', openai: '', claude: '', // clés personnelles, en relais de Gemini gratuit
+};
 
 export async function lireReglages() {
   const r = await lireValeur('reglages', {});

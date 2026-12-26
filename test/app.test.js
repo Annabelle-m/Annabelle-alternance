@@ -9,7 +9,7 @@ process.env.CODE_INSTALLATION = 'code-test';
 process.env.CRON_SECRET = 'cron-test';
 const vraiFetch = globalThis.fetch;
 process.env.PAUSE_LBB_MS = '0';
-const { appels, boites, erreurFT, reponseGemini } = await import('./faux-reseau.js');
+const { appels, boites, erreurFT, reponseGemini, reponsesIA } = await import('./faux-reseau.js');
 const { Carnet, lireReglages, ecrireReglages, lireValeur, requete } = await import('../src/base.js');
 const { traiter } = await import('../src/app.js');
 const { abonner, composer, envoyer } = await import('../src/notifications.js');
@@ -20,7 +20,7 @@ const { trouverContact, trouverContrat, trouverExperience, trouverStack, rangerS
 const { comparer } = await import('../src/doublons.js');
 const { distanceKm } = await import('../src/geo.js');
 
-const CLES = { francetravailId: 'a', francetravailSecret: 'b', labonnealternance: 'c', adzunaId: 'd', adzunaCle: 'e', gemini: '' };
+const CLES = { francetravailId: 'a', francetravailSecret: 'b', labonnealternance: 'c', adzunaId: 'd', adzunaCle: 'e', gemini: '', geminiPerso: '', openai: '', claude: '' };
 const cles = async (c) => ecrireReglages({ ...await lireReglages(), cles: { ...CLES, ...c } });
 const toutes = async () => (await Carnet.charger()).offres;
 const offre = async (re) => (await toutes()).find((o) => re.test(o.titre));
@@ -37,6 +37,7 @@ beforeEach(async () => {
   await requete('delete from mails');
   await cles();
   reponseGemini.valeur = null;
+  for (const k of Object.keys(reponsesIA)) delete reponsesIA[k];
   appels.length = 0;
 });
 
@@ -123,6 +124,46 @@ test('quota IA dépassé : les annonces restent et attendent le prochain passage
   await collecter();
   assert.equal((await toutes()).length, 4);
   assert.match((await lireValeur('passage')).erreurIA, /quota/);
+});
+
+const GEMINI = 'generativelanguage.googleapis.com';
+const appelsVers = (hote) => appels.filter((a) => a.url.host === hote && a.options.body);
+const plein = () => new Response(JSON.stringify({ error: { message: 'quota', details: [{ retryDelay: '3600s' }] } }), { status: 429, headers: { 'retry-after': '3600', 'content-type': 'application/json' } });
+const trier = (c) => [...c.matchAll(/=== ANNONCE (\d+) ===/g)].map(([, n]) => ({ numero: Number(n), pertinent: true, titre: '', entreprise: '', ville: '', contrat: 'Inconnu', front: [], back: [], outils: [], experience: '', salaire: '', contact: '' }));
+
+test('Gemini gratuit suffit : les clés personnelles ne servent pas', async () => {
+  await cles({ gemini: 'g', geminiPerso: 'p', openai: 'a', claude: 'c' });
+  reponseGemini.valeur = trier;
+  await collecter();
+  assert.deepEqual((await lireValeur('passage')).ia, ['Gemini gratuit']);
+  assert.ok(appelsVers(GEMINI).every((a) => a.options.headers['x-goog-api-key'] === 'g'));
+  assert.equal(appelsVers('api.anthropic.com').length + appelsVers('api.openai.com').length, 0);
+});
+
+test('Gemini gratuit épuisé : les clés personnelles prennent le relais, dans l’ordre', async () => {
+  const passage = async () => { await requete('delete from offres'); appels.length = 0; await collecter(); return lireValeur('passage'); };
+  await cles({ gemini: 'g', geminiPerso: 'p', openai: 'a', claude: 'c' });
+  reponseGemini.valeur = (c, cle) => (cle === 'g' ? plein() : trier(c));
+  assert.deepEqual((await passage()).ia, ['Gemini, ta clé']);
+  assert.ok((await toutes()).every((o) => o.ia));
+  assert.equal(appelsVers(GEMINI).filter((a) => a.options.headers['x-goog-api-key'] === 'g').length, 1, 'une clé épuisée n’est plus appelée pendant le passage');
+
+  reponseGemini.valeur = () => new Response('{}', { status: 500 });
+  reponsesIA.openai = trier;
+  assert.deepEqual((await passage()).ia, [], 'une panne de Gemini ne déclenche pas de dépense');
+
+  reponseGemini.valeur = plein;
+  assert.deepEqual((await passage()).ia, ['OpenAI, ta clé']);
+  assert.equal(appelsVers('api.anthropic.com').length, 0);
+
+  reponsesIA.openai = () => new Response(JSON.stringify({ error: { code: 'insufficient_quota' } }), { status: 429 });
+  reponsesIA.claude = trier;
+  assert.deepEqual((await passage()).ia, ['Claude, ta clé']);
+  const { output_config: sortie } = JSON.parse(appelsVers('api.anthropic.com')[0].options.body);
+  assert.equal(sortie.format.schema.properties.liste.items.additionalProperties, false);
+
+  reponsesIA.claude = () => new Response(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low' } }), { status: 400, headers: { 'content-type': 'application/json' } });
+  assert.match((await passage()).erreurIA, /OpenAI, ta clé : crédit épuisé ; Claude, ta clé : crédit épuisé/);
 });
 
 test('deux postes différents de la même société gardent chacun leur ligne', async () => {
@@ -232,9 +273,9 @@ test('texte des notifications', () => {
 });
 
 test('le test des connexions dit ce qui répond', async () => {
-  await cles({ adzunaId: '' });
+  await cles({ adzunaId: '', openai: 'a', claude: 'c' });
   const etats = Object.fromEntries((await tester()).map((x) => [x.nom, x.etat]));
-  assert.deepEqual(etats, { 'France Travail': 'ok', 'La bonne alternance': 'ok', Adzuna: 'absent', 'La Bonne Boite': 'ok', 'Gemini (IA)': 'absent', 'Adresses et distances': 'ok', 'Annuaire des entreprises': 'ok' });
+  assert.deepEqual(etats, { 'France Travail': 'ok', 'La bonne alternance': 'ok', Adzuna: 'absent', 'La Bonne Boite': 'ok', 'IA : Gemini gratuit': 'absent', 'IA : Gemini, ta clé': 'absent', 'IA : OpenAI, ta clé': 'ok', 'IA : Claude, ta clé': 'ok', 'Adresses et distances': 'ok', 'Annuaire des entreprises': 'ok' });
 });
 
 test('lecture par règles', () => {

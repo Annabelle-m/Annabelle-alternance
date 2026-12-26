@@ -99,7 +99,7 @@ async function changerReglages(c) {
     if (mots.length) reglages.mots = mots;
   }
   if (['gemini', 'ollama'].includes(c.iaFournisseur)) reglages.iaFournisseur = c.iaFournisseur;
-  for (const k of ['iaModeleGemini', 'iaModeleOllama']) if (typeof c[k] === 'string' && c[k].trim()) reglages[k] = c[k].trim().slice(0, 80);
+  for (const k of ['iaModeleGemini', 'iaModeleClaude', 'iaModeleOpenai', 'iaModeleOllama']) if (typeof c[k] === 'string' && c[k].trim()) reglages[k] = c[k].trim().slice(0, 80);
   if (Array.isArray(c.liens)) {
     reglages.liens = c.liens.slice(0, 40).map((l) => ({ nom: court(l?.nom, 60), url: lienSur(l?.url) })).filter((l) => l.nom && l.url);
   }

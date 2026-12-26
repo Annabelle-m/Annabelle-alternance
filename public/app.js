@@ -238,6 +238,7 @@ function dessinerEtat() {
     t = `Dernière recherche ${quand}, ${p.nouvelles} nouvelle${p.nouvelles > 1 ? 's' : ''}`;
     const lues = p.sources.filter((s) => !s.erreur).map((s) => `${s.nom} : ${s.trouvees} lue${s.trouvees > 1 ? 's' : ''}`);
     if (lues.length) t += ` (${lues.join(', ')})`;
+    if (p.ia?.length) t += `. IA utilisée : ${p.ia.join(' ; ')}`;
     if (erreurs.length) t += `. ${erreurs.join('. ')}`;
     else if (d.enAttenteIA && d.iaPrete) t += `. ${d.enAttenteIA} à lire par l'IA`;
   }
@@ -735,6 +736,8 @@ async function dessinerPush() {
 function dessinerReglages() {
   const r = d.reglages;
   const cle = (nom, titre) => secret(`cle.${nom}`, `${titre}${r.cles[nom] ? ', enregistrée' : ''}`, `autocomplete="off" placeholder="${r.cles[nom] ? 'Laisser vide pour la garder' : ''}"`);
+  const modele = (nom, titre) => `<label class="champ"><span>${titre}</span><input name="iaModele${nom}" value="${esc(r[`iaModele${nom}`])}" autocomplete="off"></label>`;
+  const relais = (nom, titre) => `<div>${cle(nom, titre)}${r.cles[nom] ? `<button type="button" class="retirer" data-retirer="${nom}">Retirer cette clé</button>` : ''}</div>`;
   $('#reglages').innerHTML = `<form>
     <fieldset><legend>Où chercher</legend>
       <label class="champ"><span>Mon adresse</span><input name="adresse" value="${esc(r.adresse)}" autocomplete="street-address"></label>
@@ -755,10 +758,17 @@ function dessinerReglages() {
     <fieldset><legend>IA</legend>
       <p class="aide">Elle trie les annonces, remplit les colonnes et compare les doublons douteux. Sans IA, des règles simples font une première lecture.</p>
       ${d.enLigne ? '' : `<label class="champ"><span>Service</span><select name="iaFournisseur"><option value="gemini">Gemini, clé gratuite</option><option value="ollama"${r.iaFournisseur === 'ollama' ? ' selected' : ''}>Ollama, sur cet ordinateur</option></select></label>`}
-      <p>Clé Gemini : <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>, sans carte bancaire.</p>
-      ${cle('gemini', 'Clé Gemini')}
-      <div class="duo"><label class="champ"><span>Modèle Gemini</span><input name="iaModeleGemini" value="${esc(r.iaModeleGemini)}"></label>
-      ${d.enLigne ? '' : `<label class="champ"><span>Modèle Ollama</span><input name="iaModeleOllama" value="${esc(r.iaModeleOllama)}"></label>`}</div>
+      <p>Gemini gratuit : crée la clé sur <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>, sans carte bancaire.</p>
+      <div class="duo">${cle('gemini', 'Clé Gemini gratuite')}${modele('Gemini', 'Modèle Gemini')}</div>
+      <h3>Tes clés de relais, facultatives</h3>
+      <p class="aide">Elles servent seulement quand Gemini gratuit est épuisé ou surchargé, dans l'ordre ci-dessous. Leur usage peut t'être facturé par le service. Sans clé ici, rien n'est dépensé : la lecture reprend au passage suivant.</p>
+      ${relais('geminiPerso', 'Clé Gemini personnelle')}
+      <p class="aide">Elle doit venir d'un autre projet Google que la clé gratuite : la limite est commune à toutes les clés d'un même projet.</p>
+      <div class="duo">${relais('openai', 'Clé OpenAI')}${modele('Openai', 'Modèle OpenAI')}</div>
+      <p class="aide">À créer sur <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com</a>, payant à l'usage.</p>
+      <div class="duo">${relais('claude', 'Clé Claude')}${modele('Claude', 'Modèle Claude')}</div>
+      <p class="aide">À créer sur <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>, payant à l'usage.</p>
+      ${d.enLigne ? '' : `<label class="champ"><span>Modèle Ollama</span><input name="iaModeleOllama" value="${esc(r.iaModeleOllama)}"></label>`}
     </fieldset>
     <button class="fort">Enregistrer</button>
   </form>
@@ -808,6 +818,14 @@ function dessinerReglages() {
       $('#connexions').innerHTML = l.map((x) => `<li data-etat="${x.etat}"><strong>${esc(x.nom)}</strong> <span>${esc(x.detail)}</span></li>`).join('');
     } finally { rendre(); }
   });
+  for (const b of $$('[data-retirer]')) {
+    b.onclick = essayer(async () => {
+      await api('reglages', 'POST', { cles: { [b.dataset.retirer]: '' } });
+      await charger();
+      dessinerReglages();
+      dire('Clé retirée.');
+    });
+  }
   $('#reglages form').onsubmit = essayer(async (e) => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(e.target));

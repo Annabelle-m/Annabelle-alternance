@@ -4,7 +4,7 @@ import { Carnet, ecrireValeur, enJson, lireReglages, lireValeur, requete } from 
 import { comparer, fusionner } from './doublons.js';
 import { rangerStack, semblePertinent, trouverContact, trouverContrat, trouverExperience, trouverStack } from './extraction.js';
 import { adresseEntreprise, commune, distanceKm, geocoder, lieuVague } from './geo.js';
-import { analyser, iaPrete, memesOffres, QuotaAtteint, verifierIA } from './ia.js';
+import { analyser, essaisIA, iaPrete, iaUtilisees, memesOffres, QuotaAtteint } from './ia.js';
 import { composer, envoyer } from './notifications.js';
 import * as francetravail from './sources/francetravail.js';
 import * as labonnealternance from './sources/labonnealternance.js';
@@ -345,7 +345,7 @@ export async function collecter() {
     }
     await annoncer(carnet, reglages, bilan).catch((e) => console.error('Notification :', e.message));
     // Sans source configurée, rien n'a été cherché : le passage ne compte pas.
-    if (bilan.sources.length) await ecrireValeur('passage', { date: new Date().toISOString(), ...bilan });
+    if (bilan.sources.length) await ecrireValeur('passage', { date: new Date().toISOString(), ...bilan, ia: iaUtilisees(reglages) });
   } finally {
     await verrou.rendre();
   }
@@ -392,7 +392,7 @@ export async function tester() {
       const n = (await labonneboite.chercher({ cles, centre, rayon }, { metiers: ['M1855'], pages: 1 })).length;
       return `${n} société${n > 1 ? 's' : ''} trouvée${n > 1 ? 's' : ''}`;
     }],
-    [reglages.iaFournisseur === 'ollama' ? 'Ollama (IA)' : 'Gemini (IA)', iaPrete(reglages), () => verifierIA(reglages)],
+    ...essaisIA(reglages),
     ['Adresses et distances', true, async () => ((await geocoder(reglages.adresse)) ? 'répond' : 'adresse introuvable')],
     ['Annuaire des entreprises', true, async () => { await adresseEntreprise('La Poste', 'Bordeaux'); return 'répond'; }],
   ];

@@ -4,7 +4,7 @@ import { Carnet, ecrireReglages, lireReglages, lireValeur, listerOffres } from '
 import { ajouter, changerTexte, collecter, lireEtat, preparer, sourcesPretes, tester } from './collecte.js';
 import { ETATS, listerSocietes, marquerSociete } from './societes.js';
 import { CONTRATS } from './extraction.js';
-import { distanceKm, geocoder } from './geo.js';
+import { distanceKm, geocoder, villeComptee } from './geo.js';
 import { iaPrete } from './ia.js';
 import { deposerMails, etatMails, jetonMails, jetonMailsJuste, mailsInconnus } from './mails.js';
 import { abonner, clePublique, desabonner, envoyer as notifier, toutDesabonner } from './notifications.js';
@@ -27,6 +27,7 @@ function resumer(o, reglages) {
     doutes: undefined,
     aAnnoncer: undefined,
     avantTexte: undefined,
+    villeComptee: villeComptee(o.ville),
     km: km === null ? null : Math.round(km * 10) / 10,
     publications: o.publications.map((p) => ({ cle: p.cle, site: p.site, url: lienSur(p.url), date: p.date, partiel: Boolean(p.partiel) })),
   };

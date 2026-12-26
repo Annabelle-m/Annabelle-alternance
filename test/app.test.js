@@ -18,7 +18,7 @@ const { deposerMails, etatMails, jetonMails, lienPropre, lireMail } = await impo
 const { ajouter, changerTexte, collecter, tester } = await import('../src/collecte.js');
 const { trouverContact, trouverContrat, trouverExperience, trouverStack, rangerStack, semblePertinent } = await import('../src/extraction.js');
 const { comparer } = await import('../src/doublons.js');
-const { distanceKm } = await import('../src/geo.js');
+const { distanceKm, villeComptee } = await import('../src/geo.js');
 
 const CLES = { francetravailId: 'a', francetravailSecret: 'b', labonnealternance: 'c', adzunaId: 'd', adzunaCle: 'e', gemini: '', geminiPerso: '', openai: '', claude: '' };
 const cles = async (c) => ecrireReglages({ ...await lireReglages(), cles: { ...CLES, ...c } });
@@ -196,6 +196,11 @@ test('le texte collé se corrige et se relit sans perdre les corrections à la m
   o = await envoyer('Python.');
   assert.ok(lus.at(-1).includes('Python.') && !lus.at(-1).includes('Java, 35'));
   assert.deepEqual([o.salaire, o.back, o.contact, o.experience, o.statut], ['', ['Python'], '', 'Débutant accepté', 'active']);
+});
+
+test('villes des stats : écritures regroupées, télétravail et lieux vagues à part', () => {
+  const attendu = { Bordeaux: 'Bordeaux', '33 - BORDEAUX': 'Bordeaux', 'Bordeaux (33)': 'Bordeaux', 'Bordeaux Cedex 9': 'Bordeaux', '33000 Bordeaux': 'Bordeaux', "Villenave-d'Ornon": "Villenave-d'Ornon", 'Le Bouscat': 'Le Bouscat', 'SAINT-MÉDARD-EN-JALLES': 'Saint-Médard-en-Jalles', Remote: 'Télétravail', 'À distance': 'Télétravail', France: 'Lieu non précisé', Job: 'Lieu non précisé', '': 'Lieu non précisé' };
+  for (const [lieu, ville] of Object.entries(attendu)) assert.equal(villeComptee(lieu), ville, lieu);
 });
 
 test('deux postes différents de la même société gardent chacun leur ligne', async () => {

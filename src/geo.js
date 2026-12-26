@@ -28,6 +28,14 @@ const nomCommune = (t) => sansAccent(t).replace(/[^a-z]+/g, ' ').replace(/\bst\b
 const LIEU_VAGUE = /^(?:|job|non precise|france(?: entiere| metropolitaine)?|europe|union europeenne|espace economique europeen|remote|hybride|teletravail|a distance|full remote)$/;
 export const lieuVague = (lieu) => !/\d/.test(lieu ?? '') && LIEU_VAGUE.test(nomCommune(lieu));
 
+/** Nom de ville à compter dans les stats : « 33 - BORDEAUX » et « Bordeaux Cedex » donnent « Bordeaux ». */
+export function villeComptee(lieu) {
+  if (/teletravail|remote|a distance/.test(nomCommune(lieu))) return 'Télétravail';
+  if (lieuVague(lieu)) return 'Lieu non précisé';
+  const nom = String(lieu).replace(/\(.*?\)/g, '').replace(/^[\d\s-]+/, '').split(',')[0].replace(/\s+cedex\b.*$|[\s-]+\d+$/i, '').trim();
+  return nom.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/(?<=[\s-])(De|Du|Des|La|Le|Les|En|Sur|Et|D|L)(?=[\s'’-])/g, (m) => m.toLowerCase());
+}
+
 /** Commune française portant exactement ce nom ou ce code postal, ou null : « Barcelone » ne doit pas tomber dans le Gers. */
 export async function commune(lieu, centre) {
   const brut = String(lieu ?? '').trim();

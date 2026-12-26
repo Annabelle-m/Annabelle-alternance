@@ -152,6 +152,7 @@ function remplirFiltres() {
   const uniques = (lire) => [...new Set(d.offres.filter((o) => o.statut === 'active').flatMap(lire))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'fr'));
   options(f.contrat, 'Tous les contrats', ['Alternance', 'Stage', 'CDI', 'CDD', 'Autre']);
   options(f.stack, 'Toutes', uniques((o) => [...o.front, ...o.back, ...o.outils]));
+  options(f.ville, 'Toutes', uniques((o) => o.villeComptee));
   options(f.site, 'Tous', uniques(sites));
 }
 
@@ -163,6 +164,7 @@ function filtrees() {
     if (o.statut !== f.statut.value) return false;
     if (f.contrat.value && o.contrat !== f.contrat.value) return false;
     if (f.stack.value && ![...o.front, ...o.back, ...o.outils].includes(f.stack.value)) return false;
+    if (f.ville.value && o.villeComptee !== f.ville.value) return false;
     if (f.site.value && !sites(o).includes(f.site.value)) return false;
     if (f.experience.value && (f.experience.value === 'debutant') !== debutant(o)) return false;
     if (f.lecture.value && (f.lecture.value === 'oui') !== o.lu) return false;
@@ -196,7 +198,7 @@ function dessiner() {
   $('#compte').textContent = (vue === 'societes' ? titreSocietes() : TITRES[vue]) ?? `${pluriel(liste.length, 'annonce')}, ${pluriel(nonLues, 'non lue', 'non lues')}`;
   $('#filtres').hidden = Boolean(TITRES[vue]);
   dessinerPastilles();
-  const actifs = ['stack', 'site', 'experience', 'lecture'].filter((n) => f[n].value).length + f.contact.checked + (f.statut.value !== 'active');
+  const actifs = ['stack', 'ville', 'site', 'experience', 'lecture'].filter((n) => f[n].value).length + f.contact.checked + (f.statut.value !== 'active');
   $('#plus span').textContent = actifs ? `Recherche avancée (${actifs})` : 'Recherche avancée';
   $('#effacer').hidden = !(actifs || f.texte.value || f.contrat.value || f.km.value);
   dessinerEtat();
@@ -340,6 +342,10 @@ function dessinerStats(liste) {
   };
   const tranche = (km) => (km === null ? 'Lieu inconnu' : km < 10 ? 'Moins de 10 km' : km < 25 ? '10 à 25 km' : km < 50 ? '25 à 50 km' : '50 km et plus');
   const ordre = ['Moins de 10 km', '10 à 25 km', '25 à 50 km', '50 km et plus', 'Lieu inconnu'];
+  // Télétravail et lieux non précisés viennent après les villes, même quand la liste est coupée.
+  const horsVille = ['Télétravail', 'Lieu non précisé'];
+  const lieux = compter((o) => o.villeComptee);
+  const villes = [...lieux.filter(([v]) => !horsVille.includes(v)).slice(0, 10), ...lieux.filter(([v]) => horsVille.includes(v))];
   const groupes = [
     ['Frontend', compter((o) => o.front), 'stack'],
     ['Backend', compter((o) => o.back), 'stack'],
@@ -347,6 +353,7 @@ function dessinerStats(liste) {
     ['Sociétés qui publient le plus', compter((o) => o.entreprise), 'texte'],
     ['Contrat', compter((o) => o.contrat || 'Non précisé'), 'contrat'],
     ['Expérience', compter((o) => o.experience || 'Non précisée'), null],
+    ['Villes', villes, 'ville'],
     ['Distance', compter((o) => tranche(o.km)).sort((a, b) => ordre.indexOf(a[0]) - ordre.indexOf(b[0])), null],
     ['Sites', compter(sites), 'site'],
   ];

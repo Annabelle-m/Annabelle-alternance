@@ -26,6 +26,9 @@ export function comparer(a, b) {
     if (titre === 1 || titre >= 0.5) return 'peut-etre';
     return texte !== null && texte >= 0.7 ? 'peut-etre' : 'non';
   }
+  // Même annonce relayée sous un autre nom : intitulé identique, et long ou au même salaire.
+  const chiffres = (o) => (String(o.salaire ?? '').replace(/(\d)[\s.]?000\b/g, '$1').match(/\d+/g) ?? []).join('-');
+  if (titre === 1 && km !== null && texte === null && (motsTitre(a.titre).size >= 5 || (chiffres(a) && chiffres(a) === chiffres(b)))) return 'peut-etre';
   // Société différente ou masquée (cabinet, site relais) : seul un texte quasi identique compte.
   if (texte !== null && texte >= 0.8 && titre >= 0.5) return ea && eb ? 'peut-etre' : 'oui';
   if (texte !== null && texte >= 0.6 && titre >= 0.3 && !(partiel(a) && partiel(b))) return 'peut-etre';

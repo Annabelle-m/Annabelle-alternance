@@ -75,6 +75,10 @@ export function lienPropre(lien) {
     const id = u.searchParams.get('jobListingId') ?? u.searchParams.get('jl');
     if (/^\d{6,}$/.test(id ?? '')) return { lien, numero: `glassdoor:${id}` };
   }
+  if (/(^|\.)hellowork\.com$/.test(u.hostname)) {
+    const id = u.pathname.match(/\/emplois\/(\d{5,})\.html/)?.[1];
+    if (id) return { lien: `https://www.hellowork.com/fr-fr/emplois/${id}.html`, numero: `hellowork:${id}` };
+  }
   return { lien, numero: '' };
 }
 
@@ -118,7 +122,7 @@ export async function offresDuMail(reglages, mail, finAvant) {
     const { lien, numero } = lienPropre(lu.liens[o.lien]?.url ?? '');
     const titre = court(o.titre, 200);
     const entreprise = court(o.entreprise, 120);
-    const ville = court(o.ville, 100).replace(/\s*\(.*?\)\s*$/, '').replace(/^\d{5}\s+|\s+\d{5}$/g, '').split(',')[0].trim();
+    const ville = court(o.ville, 100);
     const site = siteDe(lien, mail.de);
     const empreinte = createHash('sha256').update([site, sansAccent(titre), cleEntreprise(entreprise), sansAccent(ville)].join('|')).digest('hex').slice(0, 24);
     return {

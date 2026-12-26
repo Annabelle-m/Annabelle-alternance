@@ -17,6 +17,7 @@ const { listerSocietes, marquerSociete } = await import('../src/societes.js');
 const { deposerMails, etatMails, jetonMails, lienPropre, lireMail } = await import('../src/mails.js');
 const { ajouter, collecter, tester } = await import('../src/collecte.js');
 const { trouverContact, trouverContrat, trouverExperience, trouverStack, rangerStack, semblePertinent } = await import('../src/extraction.js');
+const { comparer } = await import('../src/doublons.js');
 const { distanceKm } = await import('../src/geo.js');
 
 const CLES = { francetravailId: 'a', francetravailSecret: 'b', labonnealternance: 'c', adzunaId: 'd', adzunaCle: 'e', gemini: '' };
@@ -307,4 +308,27 @@ test('le dépôt des mails exige son jeton', async () => {
     assert.deepEqual(await (await depot(jeton, { mails: [mail('a', [])] })).json(), { recus: 1 });
     assert.deepEqual(await (await depot(jeton, { ids: ['a', 'b'] })).json(), { inconnus: ['b'] });
   } finally { serveur.close(); }
+});
+
+test('mails : hors zone ou à l’étranger, l’offre est écartée ; le télétravail reste', async () => {
+  await cles({ ...sansSource, gemini: 'k' });
+  const villes = ['Pessac (33)', 'Lyon', 'Barcelone', 'France', 'Télétravail'];
+  reponseGemini.valeur = (c) => (c.includes('[lien 0]') ? villes.map((ville, i) => ({ lien: i, pertinent: true, titre: `Développeur ${['React', 'PHP', 'Java', 'Python', 'Go'][i]}`, entreprise: `Societe ${i}`, ville, contrat: 'Inconnu', experience: '', salaire: '' })) : []);
+  await deposerMails([mail('m1', villes.map((v, i) => [`https://www.linkedin.com/jobs/view/401234567${i}`, v]))]);
+  await collecter();
+  const l = (await toutes()).sort((a, b) => a.entreprise.localeCompare(b.entreprise));
+  assert.deepEqual(l.map((o) => [o.ville, o.statut]), [['Pessac', 'active'], ['Lyon', 'ecartee'], ['Barcelone', 'ecartee'], ['France', 'active'], ['Télétravail', 'active']]);
+  assert.equal(l[3].lat, null);
+});
+
+test('la même annonce sous deux noms de société est soumise à l’IA', async () => {
+  await cles(sansSource);
+  const base = { titre: 'Développeur IA - AI Engineer H/F', lieu: 'Pessac', contrat: '', texte: '' };
+  await ajouter({ ...base, entreprise: 'Elypse', site: 'Indeed', url: 'https://a.fr/1' });
+  await ajouter({ ...base, entreprise: 'Horizon', site: 'Glassdoor', url: 'https://b.fr/1' });
+  assert.equal((await toutes()).at(-1).doutes.length, 0);
+  const [a, b] = await toutes();
+  a.salaire = 'De 33 000 € à 38 000 € par an';
+  b.salaire = "33 k € - 38 k € (Estimation de l'employeur)";
+  assert.equal(comparer(a, b), 'peut-etre');
 });

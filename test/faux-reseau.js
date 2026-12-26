@@ -39,9 +39,9 @@ globalThis.fetch = async (u, o = {}) => {
     case 'api.adzuna.com': return rep({ results: adzuna });
     case 'data.geopf.fr': {
       const q = url.searchParams.get('q');
-      if (/introuvable/.test(q)) return rep({ features: [] });
-      const [lon, lat] = /pessac/i.test(q) ? [-0.63, 44.806] : [-0.6775, 44.8722];
-      return rep({ features: [{ geometry: { coordinates: [lon, lat] }, properties: { label: q, score: 0.9, citycode: '33318', city: 'Ville', postcode: '33000' } }] });
+      if (/introuvable|barcelone/i.test(q)) return rep({ features: [] });
+      const [lon, lat] = /pessac/i.test(q) ? [-0.63, 44.806] : /lyon/i.test(q) ? [4.83, 45.76] : [-0.6775, 44.8722];
+      return rep({ features: [{ geometry: { coordinates: [lon, lat] }, properties: { label: q, score: 0.9, citycode: '33318', city: url.searchParams.get('type') === 'municipality' ? q : 'Ville', postcode: '33000' } }] });
     }
     case 'recherche-entreprises.api.gouv.fr':
       return rep({ results: /Labo Fictif/.test(url.searchParams.get('q')) ? [{ nom_complet: 'LABO FICTIF', nom_raison_sociale: 'LABO FICTIF', siege: { adresse: '3 RUE FICTIVE 33600 PESSAC', libelle_commune: 'PESSAC', latitude: '44.80', longitude: '-0.62' }, matching_etablissements: [], nombre_etablissements_ouverts: 1, activite_principale: '62.01Z', section_activite_principale: 'J', tranche_effectif_salarie: '12' }] : [] });

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Carnet, ecrireValeur, enJson, lireReglages, lireValeur, requete } from './base.js';
 import { comparer, fusionner } from './doublons.js';
 import { rangerStack, semblePertinent, trouverContact, trouverContrat, trouverExperience, trouverStack } from './extraction.js';
-import { adresseEntreprise, distanceKm, geocoder } from './geo.js';
+import { adresseEntreprise, commune, distanceKm, geocoder, lieuVague } from './geo.js';
 import { analyser, iaPrete, memesOffres, QuotaAtteint, verifierIA } from './ia.js';
 import { composer, envoyer } from './notifications.js';
 import * as francetravail from './sources/francetravail.js';
@@ -67,11 +67,10 @@ export function preparer(brute) {
   };
 }
 
-async function situer(o) {
-  const lieu = o.adresse || o.ville;
-  if (o.lat === null && lieu) {
-    const g = await geocoder(lieu).catch(() => null);
-    if (g) Object.assign(o, { lat: g.lat, lon: g.lon, ville: o.ville || g.ville });
+async function situer(o, centre) {
+  if (o.lat === null && (o.adresse || o.ville)) {
+    const g = await (o.adresse ? geocoder(o.adresse) : commune(o.ville, centre)).catch(() => null);
+    if (g) Object.assign(o, { lat: g.lat, lon: g.lon, ville: o.adresse ? o.ville || g.ville : g.ville });
   }
   if (o.entreprise && (!o.adresse || !o.secteur)) {
     const e = await adresseEntreprise(o.entreprise, o.ville).catch(() => null);
@@ -134,7 +133,7 @@ async function passerIA(carnet, reglages, { ids = null, finAvant = Infinity, ava
     for (const a of await analyser(reglages, lot.map(pourIA), finAvant)) {
       const sansVille = !lot[a.numero].ville;
       appliquerAnalyse(lot[a.numero], a);
-      if (sansVille && lot[a.numero].ville) await situer(lot[a.numero]);
+      if (sansVille && lot[a.numero].ville) await situer(lot[a.numero], reglages.centre);
     }
     await carnet.enregistrer();
   }
@@ -248,6 +247,16 @@ async function parcourir(source, carnet, reglages, { finAvant, avancer }) {
   return ligne;
 }
 
+/** Les alertes débordent souvent de la zone : ville trop loin ou à l'étranger. Télétravail et lieu vague sont gardés. */
+async function horsZone(o, { centre, rayon }) {
+  if (lieuVague(o.ville)) return false;
+  let lieu;
+  try { lieu = await commune(o.ville, centre); } catch { return false; } // service en panne : on ne juge pas
+  if (!lieu) return true;
+  Object.assign(o, lieu);
+  return distanceKm(centre, o) > rayon;
+}
+
 /** Range les offres des mails déposés. Un mail reste en attente tant qu'il n'a pas été lu en entier. */
 async function parcourirMails(carnet, reglages, { finAvant, avancer }) {
   const mails = await mailsEnAttente();
@@ -266,11 +275,12 @@ async function parcourirMails(carnet, reglages, { finAvant, avancer }) {
         const [p] = brute.publications;
         if (connues.has(p.cle)) continue;
         const o = preparer(brute);
-        await situer(o);
+        if (await horsZone(o, reglages)) o.statut = 'ecartee';
+        else await situer(o, reglages.centre);
         o.ia = ia; // déjà triée par l'IA à la lecture du mail
-        o.aAnnoncer = true;
+        o.aAnnoncer = o.statut === 'active';
         const r = inserer(carnet, o);
-        if (r.nouvelle) ligne.nouvelles++;
+        if (r.nouvelle && o.statut === 'active') ligne.nouvelles++;
         connues.set(p.cle, r.offre);
       }
       await carnet.enregistrer();
@@ -362,7 +372,7 @@ export async function ajouter({ url, site, titre, entreprise, lieu, contrat, tex
   const o = preparer({ titre, entreprise, ville: lieu, contratIndice: contrat, publications: [{ cle, site: site || 'Ajout manuel', url, texte, date }] });
   if (contrat) o.contrat = trouverContrat('', '', contrat) || o.contrat;
   o.manuelle = true;
-  await situer(o);
+  await situer(o, (await lireReglages()).centre);
   const r = inserer(carnet, o);
   await relire(carnet, r.offre.id);
   return { offre: r.offre, nouvelle: r.nouvelle, supprimee: r.offre.statut === 'supprimee' };

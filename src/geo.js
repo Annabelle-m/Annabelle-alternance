@@ -24,6 +24,29 @@ export async function geocoder(adresse) {
   return lieu;
 }
 
+const nomCommune = (t) => sansAccent(t).replace(/[^a-z]+/g, ' ').replace(/\bst\b/g, 'saint').replace(/\bste\b/g, 'sainte').trim();
+const LIEU_VAGUE = /^(?:|job|france(?: entiere| metropolitaine)?|europe|union europeenne|espace economique europeen|remote|hybride|teletravail|a distance|full remote)$/;
+export const lieuVague = (lieu) => !/\d/.test(lieu ?? '') && LIEU_VAGUE.test(nomCommune(lieu));
+
+/** Commune française portant exactement ce nom ou ce code postal, ou null : « Barcelone » ne doit pas tomber dans le Gers. */
+export async function commune(lieu, centre) {
+  const brut = String(lieu ?? '').trim();
+  if (lieuVague(brut)) return null;
+  const dep = brut.match(/\((\d{2,3}|2[AB])\)|[-–]\s*(\d{2,3})$|^(\d{2,3})\s*-/i)?.slice(1).find(Boolean);
+  const q = brut.replace(/\(.*?\)/g, '').replace(/\s*[-–]\s*\d{2,3}$|^\d{2,3}\s*-\s*/g, '').replace(/ et (?:sa )?p[ée]riph[ée]rie$/i, '').split(',')[0].trim();
+  const code = q.match(/^\d{5}$/)?.[0];
+  if (!code && /\d/.test(q)) return geocoder(brut); // une adresse complète
+  const cle = `c:${dep ?? ''}:${q}`;
+  if (cache.has(cle)) return cache.get(cle);
+  const pres = Number.isFinite(centre?.lat) ? `&lat=${centre.lat}&lon=${centre.lon}` : '';
+  const d = await json(`https://data.geopf.fr/geocodage/search?index=address&type=municipality&limit=10${pres}&q=${encodeURIComponent(q.slice(0, 100))}`);
+  const memes = (d.features ?? []).filter(({ properties: p }) => (code ? p.postcode === code : nomCommune(p.city) === nomCommune(q)));
+  const f = memes.find(({ properties: p }) => dep && p.citycode?.startsWith(dep)) ?? memes[0];
+  const trouve = f ? { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], ville: f.properties.city } : null;
+  cache.set(cle, trouve);
+  return trouve;
+}
+
 export function distanceKm(a, b) {
   if (![a?.lat, a?.lon, b?.lat, b?.lon].every(Number.isFinite)) return null;
   const r = Math.PI / 180;

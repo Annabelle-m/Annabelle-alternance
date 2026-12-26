@@ -277,7 +277,7 @@ test('les mails deviennent des offres sans doublon, complétées par l’annuair
   assert.deepEqual([o.titre, o.salaire, o.secteur, o.effectif, o.adresse, o.lu], ['Product Builder IA', '40 k€', 'Programmation informatique', '20 à 49 salariés', '3 RUE FICTIVE 33600 PESSAC', false]);
   assert.deepEqual(o.publications.map((p) => [p.site, p.url, p.partiel]), [['LinkedIn', 'https://www.linkedin.com/jobs/view/4012345678/', true]]);
   assert.deepEqual(await etatMails(), { recus: 2, attente: 0 });
-  assert.ok(!appels.some((a) => String(a).includes('linkedin')));
+  assert.ok(!appels.some((a) => String(a.url).includes('linkedin')));
 });
 
 test('une offre supprimée ne revient pas par un autre mail', async () => {
@@ -340,5 +340,5 @@ test('un mail aux offres déjà relevées est rangé sans appeler l’IA', async
   await requete('insert into mails values ($1, $2::jsonb)', ['m1', JSON.stringify({ de: '', date: '2026-12-20T12:00:00.000Z', offres })]);
   await collecter();
   assert.deepEqual((await toutes()).map((o) => [o.titre, o.statut, o.ia]).sort(), [['Développeur React', 'active', true], ['Greffier', 'ecartee', true]]);
-  assert.ok(!appels.some((a) => String(a).includes('generativelanguage')));
+  assert.ok(!appels.some((a) => String(a.url).includes('generativelanguage')));
 });
